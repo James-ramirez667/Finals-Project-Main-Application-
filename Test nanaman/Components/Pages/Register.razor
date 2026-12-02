@@ -1,0 +1,215 @@
+﻿@page "/register"
+@layout Fairtax.Components.Layout.AuthLayout
+
+<PageTitle>Create Account | Fairtax Farmers Mart</PageTitle>
+
+<div class="auth-page register-page">
+    <a href="/" class="auth-back">← Back to Fairtax</a>
+
+    <div class="auth-shell register-shell">
+        <div class="auth-art-panel">
+            <div class="auth-art-circle"></div>
+            <div class="auth-art-produce">🌻</div>
+            <div class="auth-art-tomato">🍊</div>
+            <div class="auth-art-carrot">🌿</div>
+
+            <div class="auth-art-copy">
+                <span>A NEW KIND OF LOCAL MARKET</span>
+                <h1>There's room<br />to <em>grow.</em></h1>
+                <p>Be part of a community that values local agriculture and the people behind it.</p>
+            </div>
+
+            <div class="auth-art-footer">
+                <span>✳</span>
+                FAIRTAX FARMERS MART
+                <span>✳</span>
+            </div>
+        </div>
+
+        <div class="auth-form-panel register-form-panel">
+            <a href="/" class="auth-logo">
+                <span class="logo-mark">f.</span>
+                <span>fairtax <small>FARMERS MART</small></span>
+            </a>
+
+            <div class="auth-form-content">
+                <span class="section-kicker">JOIN OUR COMMUNITY</span>
+                <h2>Let's get<br /><em>growing.</em></h2>
+                <p class="auth-subtitle">
+                    Create an account to get started with Fairtax.
+                </p>
+
+                <EditForm Model="registration" OnValidSubmit="CreateAccount">
+                    <DataAnnotationsValidator />
+
+                    <div class="account-type-box">
+                        <span>✿</span>
+                        <div>
+                            <b>Creating an account as</b>
+                            <small>Choose how you want to use Fairtax</small>
+                        </div>
+                    </div>
+
+                    <div class="account-type-options">
+                        <label class="account-type-option">
+                            <InputRadioGroup @bind-Value="registration.AccountType">
+                                <InputRadio Value="@("Consumer")" />
+                            </InputRadioGroup>
+                            <span>🛍️ Consumer</span>
+                        </label>
+
+                        <label class="account-type-option">
+                            <InputRadioGroup @bind-Value="registration.AccountType">
+                                <InputRadio Value="@("Farmer / Producer")" />
+                            </InputRadioGroup>
+                            <span>🌱 Farmer / Producer</span>
+                        </label>
+                    </div>
+
+                    <div class="auth-two-columns">
+                        <div class="auth-field">
+                            <label>First name</label>
+                            <InputText @bind-Value="registration.FirstName"
+                                       placeholder="Juan" />
+                            <ValidationMessage For="@(() => registration.FirstName)" />
+                        </div>
+
+                        <div class="auth-field">
+                            <label>Last name</label>
+                            <InputText @bind-Value="registration.LastName"
+                                       placeholder="Dela Cruz" />
+                            <ValidationMessage For="@(() => registration.LastName)" />
+                        </div>
+                    </div>
+
+                    <div class="auth-field">
+                        <label>Email address</label>
+                        <InputText @bind-Value="registration.Email"
+                                   type="email"
+                                   placeholder="you@example.com" />
+                        <ValidationMessage For="@(() => registration.Email)" />
+                    </div>
+
+                    <div class="auth-field">
+                        <label>Mobile number</label>
+                        <InputText @bind-Value="registration.Phone"
+                                   type="tel"
+                                   placeholder="09XXXXXXXXX" />
+                        <ValidationMessage For="@(() => registration.Phone)" />
+                    </div>
+
+                    <div class="auth-field">
+                        <label>Password</label>
+                        <div class="password-input">
+                            <InputText @bind-Value="registration.Password"
+                                       type="@(showPassword ? "text" : "password")"
+                                       placeholder="At least 8 characters" />
+                            <button type="button" @onclick="TogglePassword">
+                                @(showPassword ? "Hide" : "Show")
+                            </button>
+                        </div>
+                        <ValidationMessage For="@(() => registration.Password)" />
+                    </div>
+
+                    <div class="auth-field">
+                        <label>Confirm password</label>
+                        <InputText @bind-Value="registration.ConfirmPassword"
+                                   type="password"
+                                   placeholder="Re-enter your password" />
+                        <ValidationMessage For="@(() => registration.ConfirmPassword)" />
+                    </div>
+
+                   
+
+                    <label class="terms-option">
+                        <InputCheckbox @bind-Value="registration.AcceptTerms" />
+                        <span>
+                            I agree to the Terms of Service and Privacy Policy.
+                        </span>
+                    </label>
+
+                    @if (!string.IsNullOrWhiteSpace(message))
+                    {
+                        <div class="auth-alert">@message</div>
+                    }
+
+                    <button type="submit" class="auth-submit">
+                        Create Account <span>↗</span>
+                    </button>
+                </EditForm>
+
+                <p class="auth-switch">
+                    Already have an account?
+                    <a href="/login">Sign in here</a>
+                </p>
+            </div>
+
+            <div class="auth-bottom-note">
+                MADE FOR AKLAN, PHILIPPINES ✳
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegistrationModel registration = new();
+    private bool showPassword;
+    private string message = "";
+
+    private void TogglePassword()
+    {
+        showPassword = !showPassword;
+    }
+
+    private void CreateAccount()
+    {
+        if (registration.Password != registration.ConfirmPassword)
+        {
+            message = "Your passwords do not match.";
+            return;
+        }
+
+        if (!registration.AcceptTerms)
+        {
+            message = "Please accept the Terms of Service and Privacy Policy.";
+            return;
+        }
+
+        message = "Your details are valid. Account creation is not connected yet.";
+    }
+
+    public class RegistrationModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(
+            ErrorMessage = "First name is required.")]
+        public string FirstName { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(
+            ErrorMessage = "Last name is required.")]
+        public string LastName { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(
+            ErrorMessage = "Email is required.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(
+            ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(
+            ErrorMessage = "Mobile number is required.")]
+        public string Phone { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(
+            ErrorMessage = "Password is required.")]
+        [System.ComponentModel.DataAnnotations.MinLength(
+            8, ErrorMessage = "Password must be at least 8 characters.")]
+        public string Password { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(
+            ErrorMessage = "Please confirm your password.")]
+        public string ConfirmPassword { get; set; } = "";
+
+        public string AccountType { get; set; } = "Consumer";
+
+        public bool AcceptTerms { get; set; }
+    }
+}

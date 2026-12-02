@@ -1,0 +1,49 @@
+﻿@using Fairtax.Services
+@implements IDisposable
+@inject CartService Cart
+@inject NavigationManager Navigation
+
+<header class="site-header">
+    <a href="/" class="logo">
+        <span class="logo-mark">f.</span>
+        <span>fairtax <small>FARMERS MART</small></span>
+    </a>
+
+    <nav class="desktop-nav">
+        <a href="/">Home</a>
+        <a href="/marketplace" class="@(Active == "marketplace" ? "active" : null)">Marketplace</a>
+        <a href="/orders" class="@(Active == "orders" ? "active" : null)">My Orders</a>
+    </nav>
+
+    <div class="header-actions">
+        <a href="/login" class="nav-login">Sign In</a>
+        <button class="market-cart-button" @onclick="GoToCart">
+            🛒 Cart
+            <span>@Cart.Count</span>
+        </button>
+    </div>
+</header>
+
+@code {
+    [Parameter] public string Active { get; set; } = "";
+
+    protected override void OnInitialized()
+    {
+        Cart.OnChange += HandleCartChanged;
+    }
+
+    private void HandleCartChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void GoToCart()
+    {
+        Navigation.NavigateTo("/checkout");
+    }
+
+    public void Dispose()
+    {
+        Cart.OnChange -= HandleCartChanged;
+    }
+}

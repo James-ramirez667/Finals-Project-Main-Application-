@@ -1,0 +1,199 @@
+﻿@page "/product/{Id:int}"
+@using Fairtax.Services
+@using Test_nanaman.Components.Layout
+@inject ProductService Catalog
+@inject CartService Cart
+@inject NavigationManager Navigation
+
+<PageTitle>@(product?.Name ?? "Product") | Fairtax Farmers Mart</PageTitle>
+
+<div class="buyer-page">
+
+    <BuyerHeader Active="marketplace" />
+
+    <main class="buyer-main">
+
+        @if (product is null)
+        {
+            <div class="buyer-empty">
+                <span>🥬</span>
+                <h2>Product not found</h2>
+                <p>This product may have been removed, or the link is incorrect.</p>
+                <a href="/marketplace" class="buyer-btn">Back to Marketplace</a>
+            </div>
+        }
+        else
+        {
+            <nav class="breadcrumb">
+                <a href="/marketplace">Marketplace</a>
+                <span>/</span>
+                <span>@product.Category</span>
+                <span>/</span>
+                <b>@product.Name</b>
+            </nav>
+
+            <section class="pd-layout">
+
+                <div class="pd-image @product.Color">
+                    <span class="product-category-label">@product.Category</span>
+                    @if (product.Featured)
+                    {
+                        <span class="product-featured">POPULAR</span>
+                    }
+                    <span class="pd-emoji">@product.Emoji</span>
+                </div>
+
+                <div class="pd-info">
+                    <span class="section-kicker">@product.Category.ToUpperInvariant()</span>
+                    <h1>@product.Name</h1>
+
+                    <div class="pd-price">
+                        <strong>₱@product.Price.ToString("N2")</strong>
+                        <span>/ @product.Unit</span>
+                    </div>
+
+                    <p class="pd-description">@product.Description</p>
+
+                    <div class="pd-meta">
+                        <div><span>Seller</span><b>@product.Seller</b></div>
+                        <div><span>Location</span><b>📍 @product.Location, Aklan</b></div>
+                        <div>
+                            <span>Availability</span>
+                            <b class="pd-stock @(product.Stock <= 10 ? "low" : "")">
+                                <i class="stock-dot"></i>
+                                @(product.Stock <= 10 ? "Low stock" : "In stock") · @product.Stock @product.Unit
+                            </b>
+                        </div>
+                        <div><span>Sold per</span><b>@product.Unit</b></div>
+                    </div>
+
+                    <div class="pd-buy">
+                        <div class="quantity-control">
+                            <button @onclick="() => ChangeQuantity(-1)">−</button>
+                            <span>@quantity</span>
+                            <button @onclick="() => ChangeQuantity(1)">+</button>
+                        </div>
+
+                        <div class="pd-total">
+                            <small>Total</small>
+                            <strong>₱@((product.Price * quantity).ToString("N2"))</strong>
+                        </div>
+                    </div>
+
+                    <div class="pd-actions">
+                        <button class="buyer-btn" @onclick="AddToCart">+ Add to cart</button>
+                        <button class="buyer-btn buyer-btn-outline" @onclick="BuyNow">Buy now</button>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(addedMessage))
+                    {
+                        <div class="pd-added">
+                            <span>✓ @addedMessage</span>
+                            <a href="/checkout">Go to checkout →</a>
+                        </div>
+                    }
+
+                    <div class="pd-perks">
+                        <div><span>📍</span><p>Grown in @product.Location</p></div>
+                        <div><span>🚚</span><p>Delivery within Aklan</p></div>
+                        <div><span>🤝</span><p>Supports local sellers</p></div>
+                    </div>
+
+                    <p class="pd-notice">
+                        Prototype listing: seller, stock, and price are sample entries.
+                    </p>
+                </div>
+
+            </section>
+
+            @if (related.Count > 0)
+            {
+                <section class="pd-related">
+                    <div class="products-heading">
+                        <div>
+                            <span class="section-kicker">KEEP BROWSING</span>
+                            <h2>More @product.Category.ToLowerInvariant()</h2>
+                        </div>
+                    </div>
+
+                    <div class="marketplace-product-grid">
+                        @foreach (var item in related)
+                        {
+                            <article class="market-product-card">
+                                <a class="product-image @item.Color" href="/product/@item.Id">
+                                    <span class="product-category-label">@item.Category</span>
+                                    <span class="product-emoji">@item.Emoji</span>
+                                </a>
+                                <div class="product-details">
+                                    <div class="product-seller">
+                                        <span>LOCAL PRODUCE</span>
+                                        <span>📍 @item.Location</span>
+                                    </div>
+                                    <h3><a href="/product/@item.Id">@item.Name</a></h3>
+                                    <div class="product-price-row">
+                                        <div>
+                                            <strong>₱@item.Price.ToString("N2")</strong>
+                                            <span>/ @item.Unit</span>
+                                        </div>
+                                    </div>
+                                    <div class="product-card-actions">
+                                        <a class="product-add-button" href="/product/@item.Id">View details</a>
+                                    </div>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
+        }
+
+    </main>
+
+    <BuyerFooter />
+
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Product? product;
+    private List<Product> related = new();
+    private int quantity = 1;
+    private string addedMessage = "";
+
+    protected override void OnParametersSet()
+    {
+        product = Catalog.Get(Id);
+        related = product is null ? new() : Catalog.Related(product, 4).ToList();
+        quantity = 1;
+        addedMessage = "";
+    }
+
+    private void ChangeQuantity(int change)
+    {
+        if (product is null) return;
+        quantity = Math.Clamp(quantity + change, 1, Math.Max(1, product.Stock));
+    }
+
+    private void AddItem()
+    {
+        if (product is null) return;
+
+        Cart.Add(product.Id, product.Name, product.Emoji, product.Price, product.Unit, quantity);
+    }
+
+    private void AddToCart()
+    {
+        if (product is null) return;
+
+        AddItem();
+        addedMessage = $"{quantity} {product.Unit} of {product.Name} added to your cart.";
+        quantity = 1;
+    }
+
+    private void BuyNow()
+    {
+        AddItem();
+        Navigation.NavigateTo("/checkout");
+    }
+}

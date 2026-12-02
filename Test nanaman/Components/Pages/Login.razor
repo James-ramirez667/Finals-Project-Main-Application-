@@ -1,0 +1,142 @@
+﻿@page "/login"
+@layout Fairtax.Components.Layout.AuthLayout
+
+<PageTitle>Sign In | Fairtax Farmers Mart</PageTitle>
+
+<div class="auth-page">
+    <a href="/" class="auth-back">← Back to Fairtax</a>
+
+    <div class="auth-shell">
+        <div class="auth-art-panel">
+            <div class="auth-art-circle"></div>
+            <div class="auth-art-produce">🥬</div>
+            <div class="auth-art-tomato">🍅</div>
+            <div class="auth-art-carrot">🥕</div>
+
+            <div class="auth-art-copy">
+                <span>ROOTED IN AKLAN</span>
+                <h1>Good things<br />grow <em>together.</em></h1>
+                <p>A little marketplace bringing local goodness closer to home.</p>
+            </div>
+
+            <div class="auth-art-footer">
+                <span>✳</span>
+                FAIRTAX FARMERS MART
+                <span>✳</span>
+            </div>
+        </div>
+
+        <div class="auth-form-panel">
+            <a href="/" class="auth-logo">
+                <span class="logo-mark">f.</span>
+                <span>fairtax <small>FARMERS MART</small></span>
+            </a>
+
+            <div class="auth-form-content">
+                <span class="section-kicker">WELCOME BACK</span>
+                <h2>Good to see<br /><em>you again.</em></h2>
+                <p class="auth-subtitle">
+                    Sign in to continue exploring the local market.
+                </p>
+
+                <EditForm Model="login" OnValidSubmit="SignIn">
+                    <DataAnnotationsValidator />
+
+                    <div class="auth-field">
+                        <label>Email address</label>
+                        <InputText @bind-Value="login.Email"
+                                   type="email"
+                                   placeholder="you@example.com" />
+                        <ValidationMessage For="@(() => login.Email)" />
+                    </div>
+
+                    <div class="auth-field">
+                        <div class="auth-label-row">
+                            <label>Password</label>
+                            <a href="#" @onclick="ShowForgotMessage"
+                               @onclick:preventDefault="true">
+                                Forgot password?
+                            </a>
+                        </div>
+
+                        <div class="password-input">
+                            <InputText @bind-Value="login.Password"
+                                       type="@(showPassword ? "text" : "password")"
+                                       placeholder="Enter your password" />
+                            <button type="button"
+                                    @onclick="TogglePassword">
+                                @(showPassword ? "Hide" : "Show")
+                            </button>
+                        </div>
+                        <ValidationMessage For="@(() => login.Password)" />
+                    </div>
+
+                    <div class="auth-options">
+                        <label class="remember-option">
+                            <InputCheckbox @bind-Value="login.RememberMe" />
+                            Remember me
+                        </label>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(message))
+                    {
+                        <div class="auth-alert">@message</div>
+                    }
+
+                    <button type="submit" class="auth-submit">
+                        Sign In <span>↗</span>
+                    </button>
+                </EditForm>
+
+                <div class="auth-divider">
+                    <span>NEW TO FAIRTAX?</span>
+                </div>
+
+                <p class="auth-switch">
+                    Don't have an account?
+                    <a href="/register">Create one here</a>
+                </p>
+            </div>
+
+            <div class="auth-bottom-note">
+                MADE FOR AKLAN, PHILIPPINES ✳
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginModel login = new();
+    private bool showPassword;
+    private string message = "";
+
+    private void TogglePassword()
+    {
+        showPassword = !showPassword;
+    }
+
+    private void SignIn()
+    {
+        message = "Sign-in is currently a prototype. Authentication is not connected yet.";
+    }
+
+    private void ShowForgotMessage()
+    {
+        message = "Password recovery will be available once authentication is connected.";
+    }
+
+    public class LoginModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(
+            ErrorMessage = "Please enter your email address.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(
+            ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(
+            ErrorMessage = "Please enter your password.")]
+        public string Password { get; set; } = "";
+
+        public bool RememberMe { get; set; }
+    }
+}

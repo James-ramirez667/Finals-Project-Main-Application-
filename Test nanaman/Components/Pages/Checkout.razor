@@ -1,0 +1,425 @@
+﻿@page "/checkout"
+@using Fairtax.Services
+@implements IDisposable
+@inject CartService Cart
+
+<PageTitle>Checkout | Fairtax Farmers Mart</PageTitle>
+
+<div class="checkout-page">
+
+    <header class="checkout-header">
+        <a href="/" class="checkout-logo">
+            <span class="checkout-logo-mark">f.</span>
+            <span>
+                fairtax
+                <small>FARMERS MART</small>
+            </span>
+        </a>
+
+        <a href="/marketplace" class="checkout-back">
+            ← Back to Marketplace
+        </a>
+    </header>
+
+    <main class="checkout-container">
+
+        <div class="checkout-heading">
+            <span class="checkout-kicker">ALMOST THERE</span>
+            <h1>Complete your <em>order.</em></h1>
+            <p>Just a few more details before your local harvest comes home.</p>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(orderMessage))
+        {
+            <div class="checkout-success">
+                <span>✿</span>
+                <h2>Thank you for your order!</h2>
+                <p>@orderMessage</p>
+                <a href="/marketplace" class="checkout-primary-btn">
+                    Continue Shopping ↗
+                </a>
+            </div>
+        }
+        else if (Cart.Items.Count == 0)
+        {
+            <div class="checkout-empty">
+                <span>🧺</span>
+                <h2>Your cart is empty</h2>
+                <p>Add something fresh from the marketplace first.</p>
+                <a href="/marketplace" class="checkout-primary-btn">
+                    Browse Marketplace ↗
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="checkout-layout">
+
+                <div class="checkout-form-column">
+
+                    <section class="checkout-card">
+                        <div class="checkout-section-heading">
+                            <span class="checkout-number">01</span>
+                            <div>
+                                <h2>Contact Information</h2>
+                                <p>How can we reach you?</p>
+                            </div>
+                        </div>
+
+                        <div class="checkout-fields">
+                            <div class="checkout-field">
+                                <label>Full Name</label>
+                                <input @bind="fullName" placeholder="Enter your full name" />
+                            </div>
+
+                            <div class="checkout-field">
+                                <label>Email Address</label>
+                                <input type="email" @bind="email" placeholder="example@email.com" />
+                            </div>
+
+                            <div class="checkout-field">
+                                <label>Mobile Number</label>
+                                <input type="tel" @bind="phone" placeholder="09XX XXX XXXX" />
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="checkout-card">
+                        <div class="checkout-section-heading">
+                            <span class="checkout-number">02</span>
+                            <div>
+                                <h2>Delivery Address</h2>
+                                <p>Where should we bring your order?</p>
+                            </div>
+                        </div>
+
+                        <div class="checkout-fields">
+                            <div class="checkout-field">
+                                <label>
+                                    House No. / Street / Barangay
+                                    @if (deliveryMethod == DeliveryPickup)
+                                    {
+                                        <span>(Optional for pickup)</span>
+                                    }
+                                </label>
+                                <input @bind="address" placeholder="Enter your complete address" />
+                            </div>
+
+                            <div class="checkout-field">
+                                <label>Municipality</label>
+                                <select @bind="municipality">
+                                    <option value="">Select municipality</option>
+                                    @foreach (var rate in DeliveryRates)
+                                    {
+                                        <option value="@rate.Key">@rate.Key (₱@rate.Value.ToString("N2"))</option>
+                                    }
+                                </select>
+                                @if (deliveryMethod == DeliveryStandard)
+                                {
+                                    <small class="checkout-fee-hint">
+                                        Delivery fee depends on your municipality (sample rates).
+                                    </small>
+                                }
+                            </div>
+
+                            <div class="checkout-field">
+                                <label>Delivery Notes <span>(Optional)</span></label>
+                                <textarea @bind="deliveryNotes" placeholder="Landmarks, instructions, or other details"></textarea>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="checkout-card">
+                        <div class="checkout-section-heading">
+                            <span class="checkout-number">03</span>
+                            <div>
+                                <h2>Delivery Method</h2>
+                                <p>Choose how you want to receive your order.</p>
+                            </div>
+                        </div>
+
+                        <div class="checkout-choice-list">
+                            <label class="checkout-choice">
+                                <input type="radio" name="delivery"
+                                       checked="@(deliveryMethod == DeliveryStandard)"
+                                       @onchange="() => deliveryMethod = DeliveryStandard" />
+                                <span class="choice-icon">🚚</span>
+                                <span class="choice-content">
+                                    <strong>Standard Delivery</strong>
+                                    <small>Delivered to your address</small>
+                                </span>
+                                <strong class="choice-price">@StandardFeeLabel</strong>
+                            </label>
+
+                            <label class="checkout-choice">
+                                <input type="radio" name="delivery"
+                                       checked="@(deliveryMethod == DeliveryPickup)"
+                                       @onchange="() => deliveryMethod = DeliveryPickup" />
+                                <span class="choice-icon">🧺</span>
+                                <span class="choice-content">
+                                    <strong>Self Pickup</strong>
+                                    <small>Coordinate pickup with the seller</small>
+                                </span>
+                                <strong class="choice-price">Free</strong>
+                            </label>
+                        </div>
+                    </section>
+
+                    <section class="checkout-card">
+                        <div class="checkout-section-heading">
+                            <span class="checkout-number">04</span>
+                            <div>
+                                <h2>Payment Method</h2>
+                                <p>Select your preferred payment option.</p>
+                            </div>
+                        </div>
+
+                        <div class="checkout-choice-list">
+                            <label class="checkout-choice">
+                                <input type="radio" name="payment"
+                                       checked="@(paymentMethod == PayCash)"
+                                       @onchange="() => paymentMethod = PayCash" />
+                                <span class="choice-icon">💵</span>
+                                <span class="choice-content">
+                                    <strong>Cash on Delivery</strong>
+                                    <small>Pay when your order arrives</small>
+                                </span>
+                            </label>
+
+                            <label class="checkout-choice">
+                                <input type="radio" name="payment"
+                                       checked="@(paymentMethod == PayGcash)"
+                                       @onchange="() => paymentMethod = PayGcash" />
+                                <span class="choice-icon">📱</span>
+                                <span class="choice-content">
+                                    <strong>GCash</strong>
+                                    <small>E-wallet payment (prototype only)</small>
+                                </span>
+                            </label>
+
+                            <label class="checkout-choice">
+                                <input type="radio" name="payment"
+                                       checked="@(paymentMethod == PayMaya)"
+                                       @onchange="() => paymentMethod = PayMaya" />
+                                <span class="choice-icon">💳</span>
+                                <span class="choice-content">
+                                    <strong>Maya</strong>
+                                    <small>E-wallet payment (prototype only)</small>
+                                </span>
+                            </label>
+
+                            <label class="checkout-choice">
+                                <input type="radio" name="payment"
+                                       checked="@(paymentMethod == PayBank)"
+                                       @onchange="() => paymentMethod = PayBank" />
+                                <span class="choice-icon">🏦</span>
+                                <span class="choice-content">
+                                    <strong>Bank Transfer</strong>
+                                    <small>Transfer to our bank account (prototype only)</small>
+                                </span>
+                            </label>
+                        </div>
+
+                        @if (paymentMethod == PayBank)
+                        {
+                            <div class="checkout-payment-info">
+                                <strong>Bank transfer details</strong>
+                                <div><span>Bank</span><b>Sample Bank</b></div>
+                                <div><span>Account name</span><b>Fairtax Farmers Mart</b></div>
+                                <div><span>Account number</span><b>0000 0000 0000</b></div>
+                                <p>Sample details for demonstration only. Do not send real payments.</p>
+                            </div>
+                        }
+                        else if (paymentMethod == PayGcash || paymentMethod == PayMaya)
+                        {
+                            <div class="checkout-payment-info">
+                                <strong>@paymentMethod payment details</strong>
+                                <div><span>Account name</span><b>Fairtax Farmers Mart</b></div>
+                                <div><span>Mobile number</span><b>09XX XXX XXXX</b></div>
+                                <p>Sample details for demonstration only. Do not send real payments.</p>
+                            </div>
+                        }
+                    </section>
+
+                </div>
+
+                <aside class="checkout-summary-column">
+                    <div class="checkout-summary">
+                        <span class="checkout-kicker">YOUR PURCHASE</span>
+                        <h2>Order Summary</h2>
+
+                        @foreach (var item in Cart.Items)
+                        {
+                            <div class="checkout-product">
+                                <div class="checkout-product-image">@item.Emoji</div>
+                                <div class="checkout-product-info">
+                                    <strong>@item.Name</strong>
+                                    <small>@item.Quantity × ₱@item.Price.ToString("N2") / @item.Unit</small>
+                                </div>
+                                <strong>₱@((item.Price * item.Quantity).ToString("N2"))</strong>
+                            </div>
+                        }
+
+                        <div class="checkout-summary-divider"></div>
+
+                        <div class="checkout-total-row">
+                            <span>Subtotal</span>
+                            <strong>₱@Subtotal.ToString("N2")</strong>
+                        </div>
+
+                        <div class="checkout-total-row">
+                            <span>Delivery Fee</span>
+                            <strong>@DeliveryFeeLabel</strong>
+                        </div>
+
+                        <div class="checkout-summary-divider"></div>
+
+                        <div class="checkout-grand-total">
+                            <span>Total</span>
+                            <strong>₱@Total.ToString("N2")</strong>
+                        </div>
+
+                        <button class="checkout-primary-btn checkout-place-order"
+                                @onclick="PlaceOrder">
+                            Place Order <span>↗</span>
+                        </button>
+
+                        @if (!string.IsNullOrWhiteSpace(errorMessage))
+                        {
+                            <p class="checkout-error">@errorMessage</p>
+                        }
+
+                        <div class="checkout-note">
+                            <span>✳</span>
+                            <p>Your order details will be reviewed before fulfillment. This is a demonstration checkout and does not process real payments.</p>
+                        </div>
+                    </div>
+                </aside>
+
+            </div>
+        }
+
+    </main>
+
+    <footer class="checkout-footer">
+        <span>© 2026 Fairtax Farmers Mart</span>
+        <span>Rooted in Aklan, Philippines ✳</span>
+    </footer>
+
+</div>
+
+@code {
+    private const string DeliveryStandard = "Standard Delivery";
+    private const string DeliveryPickup = "Self Pickup";
+    private const string PayCash = "Cash on Delivery";
+    private const string PayGcash = "GCash";
+    private const string PayMaya = "Maya";
+    private const string PayBank = "Bank Transfer";
+
+    private string fullName = "";
+    private string email = "";
+    private string phone = "";
+    private string address = "";
+    private string municipality = "";
+    private string deliveryNotes = "";
+
+    private string deliveryMethod = DeliveryStandard;
+    private string paymentMethod = PayCash;
+
+    private string errorMessage = "";
+    private string orderMessage = "";
+
+    // Sample delivery rates per municipality (pesos). Adjust to your real rates.
+    private readonly Dictionary<string, decimal> DeliveryRates = new()
+    {
+        ["Altavas"] = 80m,
+        ["Balete"] = 90m,
+        ["Banga"] = 70m,
+        ["Batan"] = 80m,
+        ["Buruanga"] = 140m,
+        ["Ibajay"] = 100m,
+        ["Kalibo"] = 40m,
+        ["Lezo"] = 60m,
+        ["Libacao"] = 120m,
+        ["Madalag"] = 110m,
+        ["Makato"] = 60m,
+        ["Malay"] = 150m,
+        ["Malinao"] = 90m,
+        ["Nabas"] = 110m,
+        ["New Washington"] = 60m,
+        ["Numancia"] = 50m,
+        ["Tangalan"] = 110m,
+        ["Other (outside Aklan)"] = 200m
+    };
+
+    private decimal Subtotal => Cart.Subtotal;
+
+    private decimal DeliveryFee =>
+        deliveryMethod == DeliveryPickup ? 0
+        : DeliveryRates.TryGetValue(municipality, out var fee) ? fee
+        : 0;
+
+    private string StandardFeeLabel =>
+        DeliveryRates.TryGetValue(municipality, out var fee)
+            ? "₱" + fee.ToString("N2")
+            : "From ₱" + DeliveryRates.Values.Min().ToString("N2");
+
+    private string DeliveryFeeLabel =>
+        deliveryMethod == DeliveryPickup ? "Free"
+        : DeliveryRates.TryGetValue(municipality, out var fee) ? "₱" + fee.ToString("N2")
+        : "Select municipality";
+
+    private decimal Total => Subtotal + DeliveryFee;
+
+    protected override void OnInitialized()
+    {
+        Cart.OnChange += HandleCartChanged;
+    }
+
+    private void HandleCartChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void PlaceOrder()
+    {
+        errorMessage = "";
+
+        if (Cart.Items.Count == 0)
+        {
+            errorMessage = "Your cart is empty.";
+            return;
+        }
+
+        var needsAddress = deliveryMethod == DeliveryStandard;
+
+        if (string.IsNullOrWhiteSpace(fullName) ||
+            string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(phone) ||
+            (needsAddress && (string.IsNullOrWhiteSpace(address) ||
+                              string.IsNullOrWhiteSpace(municipality))))
+        {
+            errorMessage = "Please complete all required fields.";
+            return;
+        }
+
+        if (!email.Contains('@') || !email.Contains('.'))
+        {
+            errorMessage = "Please enter a valid email address.";
+            return;
+        }
+
+        var total = Total;
+
+        orderMessage =
+            $"Your checkout demonstration for ₱{total:N2} ({deliveryMethod}, {paymentMethod}) " +
+            "has been completed. No actual payment or order has been submitted.";
+
+        Cart.Clear();
+    }
+
+    public void Dispose()
+    {
+        Cart.OnChange -= HandleCartChanged;
+    }
+}

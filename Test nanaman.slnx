@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Test nanaman/Test nanaman.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
+</Solution>

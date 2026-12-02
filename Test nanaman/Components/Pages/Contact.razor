@@ -1,0 +1,47 @@
+@page "/contact"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+<PageTitle>Contact & Support | Fairtax Farmers Mart</PageTitle>
+<div class="trust-page"><TrustHeader /><main>
+<section class="trust-hero"><span class="eyebrow">WE'RE HERE TO HELP</span><h1>Let's talk about <em>what you need.</em></h1><p>Questions about products, orders, becoming a seller, or the platform? Send us a message.</p></section>
+<section class="contact-layout trust-section">
+<div class="contact-details"><span class="eyebrow">GET IN TOUCH</span><h2>Contact information</h2><p>Replace the sample details below with your official Fairtax support contacts before publishing.</p>
+<div class="contact-item"><b>Email</b><a href="mailto:REPLACE_WITH_SUPPORT_EMAIL">REPLACE_WITH_SUPPORT_EMAIL</a></div>
+<div class="contact-item"><b>Phone</b><span>REPLACE_WITH_OFFICIAL_PHONE</span></div>
+<div class="contact-item"><b>Facebook</b><a href="https://www.facebook.com/" target="_blank" rel="noopener">Add your official Facebook page URL</a></div>
+<div class="contact-item"><b>Location</b><span>Aklan, Philippines</span></div>
+<p class="small-note">Do not publish placeholder contact details. Add your monitored support channels and expected response hours.</p></div>
+<div class="contact-form-wrap"><h2>Send a message</h2>
+<EditForm Model="@form" OnValidSubmit="@SubmitMessage"><DataAnnotationsValidator /><ValidationSummary />
+<label>Your name</label><InputText @bind-Value="form.Name" class="trust-input" placeholder="Your full name" /><ValidationMessage For="@(() => form.Name)" />
+<label>Email address</label><InputText @bind-Value="form.Email" class="trust-input" placeholder="you@example.com" /><ValidationMessage For="@(() => form.Email)" />
+<label>Subject</label><InputSelect @bind-Value="form.Subject" class="trust-input"><option value="">Choose a topic</option><option>Order question</option><option>Product concern</option><option>Seller application</option><option>Technical support</option><option>Privacy request</option><option>Other</option></InputSelect><ValidationMessage For="@(() => form.Subject)" />
+<label>Message</label><InputTextArea @bind-Value="form.Message" class="trust-input message-input" placeholder="Tell us how we can help..." /><ValidationMessage For="@(() => form.Message)" />
+<button class="trust-button" type="submit">Submit message ↗</button>
+@if (!string.IsNullOrWhiteSpace(status)) { <p class="form-status">@status</p> }
+</EditForm>
+<p class="small-note">Demo form: this page currently validates the fields in the app only. It does not send or store messages. Connect a secure backend or support service before launch.</p></div>
+</section></main><TrustFooter /></div>
+@code {
+    private ContactForm form = new();
+    private string? status;
+    private void SubmitMessage()
+    {
+        status = "Your message passed the form checks. Message delivery is not configured yet; please contact Fairtax through its verified support channel.";
+        form = new ContactForm();
+    }
+    private sealed class ContactForm
+    {
+        [Required(ErrorMessage = "Please enter your name.")]
+        [StringLength(100)]
+        public string Name { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Please enter your email address.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Please choose a subject.")]
+        public string Subject { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Please enter a message.")]
+        [StringLength(3000, MinimumLength = 10, ErrorMessage = "Your message must be between 10 and 3000 characters.")]
+        public string Message { get; set; } = string.Empty;
+    }
+}

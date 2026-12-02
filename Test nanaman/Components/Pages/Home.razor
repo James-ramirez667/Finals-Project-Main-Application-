@@ -1,0 +1,425 @@
+﻿@page "/"
+
+<PageTitle>Fairtax Farmers Mart | Aklan</PageTitle>
+
+<div class="fairtax">
+
+    <header class="site-header">
+        <a href="/" class="logo">
+            <span class="logo-mark">f.</span>
+            <span>fairtax <small>FARMERS MART</small></span>
+        </a>
+
+        <nav class="desktop-nav">
+            <a href="/#home">Home</a>
+            <a href="/#story">Our Story</a>
+            <a href="/marketplace">Marketplace</a>
+            <a href="/#how">How It Works</a>
+        </nav>
+
+        <div class="header-actions">
+            <a href="/login" class="nav-login">Sign In</a>
+            <a href="/register" class="header-cta">Join the community ↗</a>
+        </div>
+
+        <button type="button"
+                class="menu-toggle @(menuOpen ? "active" : "")"
+                @onclick="ToggleMenu"
+                aria-label="Toggle navigation"
+                aria-expanded="@menuOpen">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </header>
+
+    <nav class="mobile-nav @(menuOpen ? "active" : "")"
+         aria-hidden="@(!menuOpen)">
+        <button type="button"
+                class="menu-toggle drawer-toggle @(menuOpen ? "active" : "")"
+                @onclick="ToggleMenu"
+                aria-label="Toggle navigation"
+                aria-expanded="@menuOpen">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+
+        <a href="/#home" @onclick="CloseMenu">Home</a>
+        <a href="/#story" @onclick="CloseMenu">Our Story</a>
+        <a href="/marketplace" @onclick="CloseMenu">Marketplace</a>
+        <a href="/#how" @onclick="CloseMenu">How It Works</a>
+        <a href="/login" @onclick="CloseMenu">Sign In</a>
+        <a href="/register" @onclick="CloseMenu">Join the community ↗</a>
+    </nav>
+
+    <main>
+
+        <!-- HERO -->
+        <section class="hero" id="home">
+            <div class="hero-left">
+                <div class="eyebrow">
+                    <span class="eyebrow-line"></span>
+                    A LITTLE MARKETPLACE FROM AKLAN
+                </div>
+
+                <h1>
+                    Good things<br />
+                    grow <em>close</em><br />
+                    to home.
+                </h1>
+
+                <p class="hero-description">
+                    A fresh way to discover local produce,
+                    meet the people behind it, and bring
+                    the goodness of Aklan closer to your table.
+                </p>
+
+                <div class="hero-buttons">
+                    <a href="/marketplace" class="button-dark">
+                        Explore the market <span>↗</span>
+                    </a>
+                    <a href="/#story" class="text-link">Get to know us</a>
+                </div>
+
+                <div class="hero-footnote">
+                    <span>ROOTED IN AKLAN, PHILIPPINES</span>
+                </div>
+            </div>
+
+            <div class="hero-right">
+                <div class="hero-art">
+                    <div class="art-top-label">FRESH FROM THE COUNTRYSIDE</div>
+                    <div class="art-sun"></div>
+                    <div class="art-illustration">🥬</div>
+                    <div class="art-fruit">🍅</div>
+                    <div class="art-fruit-two">🥕</div>
+                    <div class="art-bottom-label">
+                        <span>01</span>
+                        <span>GROWN WITH CARE</span>
+                    </div>
+                </div>
+
+                <div class="floating-note">
+                    <span>✿</span>
+                    <div>
+                        <b>Local is lovely.</b>
+                        <small>Discover Aklan's harvest.</small>
+                    </div>
+                </div>
+
+                <div class="hero-side-text">FAIRTAX · EST. 2026</div>
+            </div>
+
+            <div class="hero-number">01 — 04</div>
+        </section>
+
+        <!-- TICKER -->
+        <div class="ticker">
+            <div class="ticker-content">
+                <span>GROWN LOCALLY</span><b>•</b>
+                <span>SHARED WITH LOVE</span><b>•</b>
+                <span>SUPPORT LOCAL PRODUCERS</span><b>•</b>
+                <span>ROOTED IN AKLAN</span><b>•</b>
+                <span>GROWN LOCALLY</span>
+            </div>
+        </div>
+
+        <!-- STORY -->
+        <section class="story-section" id="story">
+            <div class="story-side">
+                <span class="vertical-label">A MARKET WITH MEANING</span>
+                <div class="story-decoration">❧</div>
+            </div>
+
+            <div class="story-main">
+                <span class="section-kicker">A FRESH IDEA, WITH LOCAL ROOTS</span>
+
+                <h2>
+                    Behind every<br />
+                    harvest is a<br />
+                    <em>story worth sharing.</em>
+                </h2>
+
+                <div class="story-bottom">
+                    <p>
+                        Fairtax Farmers Mart is a startup marketplace
+                        concept that brings local farmers, agricultural
+                        producers, and consumers closer together.
+                    </p>
+
+                    <p>
+                        We envision a place where people can discover
+                        local products more easily while giving
+                        Aklan's producers another way to reach
+                        potential customers.
+                    </p>
+                </div>
+            </div>
+
+            <div class="story-stamp">
+                <b>LOCAL</b>
+                <small>BY NATURE</small>
+            </div>
+        </section>
+
+        <!-- MARKET PREVIEW -->
+        <section class="market-section" id="market">
+            <div class="market-top">
+                <div>
+                    <span class="section-kicker">TAKE A LOOK AROUND</span>
+                    <h2>A taste of<br /><em>what's local.</em></h2>
+                </div>
+
+                <p>
+                    Explore the kinds of products we envision
+                    bringing together in one convenient marketplace.
+                </p>
+            </div>
+
+            <div class="market-grid">
+                <article class="market-tile vegetables">
+                    <span class="tile-number">01 / THE GREENS</span>
+                    <div class="tile-image">🥬</div>
+                    <div class="tile-bottom">
+                        <div>
+                            <h3>Fresh<br />Vegetables</h3>
+                            <p>From the soil to your kitchen.</p>
+                        </div>
+                        <a href="/marketplace" class="tile-arrow">↗</a>
+                    </div>
+                </article>
+
+                <article class="market-tile fruits">
+                    <span class="tile-number">02 / THE SWEET ONES</span>
+                    <div class="tile-image">🍍</div>
+                    <div class="tile-bottom">
+                        <div>
+                            <h3>Fresh<br />Fruits</h3>
+                            <p>A little sunshine in every bite.</p>
+                        </div>
+                        <a href="/marketplace" class="tile-arrow">↗</a>
+                    </div>
+                </article>
+
+                <article class="market-tile grains">
+                    <span class="tile-number">03 / THE STAPLES</span>
+                    <div class="tile-image">🌾</div>
+                    <div class="tile-bottom">
+                        <div>
+                            <h3>Rice &<br />Grains</h3>
+                            <p>Everyday essentials, locally sourced.</p>
+                        </div>
+                        <a href="/marketplace" class="tile-arrow">↗</a>
+                    </div>
+                </article>
+
+                <article class="market-tile goods">
+                    <span class="tile-number">04 / THE FINDS</span>
+                    <div class="tile-image">🧺</div>
+                    <div class="tile-bottom">
+                        <div>
+                            <h3>Local<br />Products</h3>
+                            <p>Discover goods made close to home.</p>
+                        </div>
+                        <a href="/marketplace" class="tile-arrow">↗</a>
+                    </div>
+                </article>
+            </div>
+
+            <div class="market-disclaimer">
+                Category previews only. Product listings and ordering
+                features are still under development.
+            </div>
+
+            <div class="market-action">
+                <a href="/marketplace" class="button-dark">
+                    Visit the marketplace <span>↗</span>
+                </a>
+            </div>
+        </section>
+
+        <!-- HOW IT WORKS -->
+        <section class="process-section" id="how">
+            <div class="process-heading">
+                <span class="section-kicker">A SIMPLE LITTLE PROCESS</span>
+                <h2>From discovery<br />to <em>your doorstep.</em></h2>
+                <p>
+                    Here's how Fairtax plans to make shopping
+                    from local producers easier.
+                </p>
+            </div>
+
+            <div class="process-list">
+                <article class="process-item">
+                    <div class="process-index">01</div>
+                    <div class="process-icon">🔎</div>
+                    <div class="process-content">
+                        <span>STEP ONE</span>
+                        <h3>Discover</h3>
+                        <p>
+                            Browse the marketplace and explore
+                            available products from local producers.
+                        </p>
+                    </div>
+                    <div class="process-side">FIND SOMETHING GOOD ↗</div>
+                </article>
+
+                <article class="process-item">
+                    <div class="process-index">02</div>
+                    <div class="process-icon">🛍️</div>
+                    <div class="process-content">
+                        <span>STEP TWO</span>
+                        <h3>Choose</h3>
+                        <p>
+                            Select the products you want and
+                            prepare your order through the platform.
+                        </p>
+                    </div>
+                    <div class="process-side">PICK YOUR HARVEST ↗</div>
+                </article>
+
+                <article class="process-item">
+                    <div class="process-index">03</div>
+                    <div class="process-icon">🤝</div>
+                    <div class="process-content">
+                        <span>STEP THREE</span>
+                        <h3>Connect</h3>
+                        <p>
+                            Coordinate with the seller and arrange
+                            the available order fulfillment option.
+                        </p>
+                    </div>
+                    <div class="process-side">SUPPORT LOCAL ↗</div>
+                </article>
+            </div>
+        </section>
+
+        <!-- COMMUNITY -->
+        <section class="community-section">
+            <div class="community-visual">
+                <div class="community-circle">
+                    <span>🌻</span>
+                </div>
+                <div class="community-note">BETTER TOGETHER, NATURALLY.</div>
+            </div>
+
+            <div class="community-copy">
+                <span class="section-kicker">A PLACE FOR EVERYONE</span>
+
+                <h2>
+                    A marketplace<br />
+                    that brings us<br />
+                    <em>closer.</em>
+                </h2>
+
+                <div class="community-block">
+                    <span>FOR FARMERS & PRODUCERS</span>
+                    <p>
+                        A platform concept where local producers
+                        can showcase their agricultural products
+                        and reach more potential customers.
+                    </p>
+                </div>
+
+                <div class="community-block">
+                    <span>FOR CONSUMERS</span>
+                    <p>
+                        A convenient way to explore local products
+                        and discover the people and communities
+                        behind them.
+                    </p>
+                </div>
+
+                <a href="/register" class="button-dark">
+                    Be part of Fairtax <span>↗</span>
+                </a>
+            </div>
+        </section>
+
+        <!-- FINAL CTA -->
+        <section class="final-section">
+            <div class="final-flower">✿</div>
+            <span class="section-kicker">SOMETHING GOOD IS GROWING</span>
+            <h2>Let's keep it<br /><em>close to home.</em></h2>
+            <p>
+                A new marketplace idea, rooted in the local
+                agricultural community of Aklan.
+            </p>
+
+            <a href="/register" class="final-button">
+                Join the Fairtax community ↗
+            </a>
+
+            <span class="final-location">MADE FOR AKLAN, PHILIPPINES</span>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+
+    <footer class="trust-footer">
+
+        <!-- TOP: LOGO AND DESCRIPTION -->
+        <div class="trust-footer-top">
+
+            <p>
+                Bringing local agriculture a little closer to the
+                people who appreciate it.
+            </p>
+
+        </div>
+
+        <!-- THREE LINK COLUMNS -->
+        <div class="trust-footer-links">
+
+            <div>
+                <b>Explore</b>
+                <a href="/">Home</a>
+                <a href="/#story">Our Story</a>
+                <a href="/marketplace">Marketplace</a>
+                <a href="/#how">How It Works</a>
+            </div>
+
+            <div>
+                <b>Your Account</b>
+                <a href="/login">Sign In</a>
+                <a href="/register">Register</a>
+            </div>
+
+            <div>
+                <b>Information</b>
+                <a href="/about">About Us</a>
+                <a href="/faq">FAQ</a>
+                <a href="/contact">Contact Us</a>
+                <a href="/delivery-payment">Delivery &amp; Payment</a>
+                <a href="/refund-policy">Refund Policy</a>
+                <a href="/terms">Terms &amp; Conditions</a>
+                <a href="/privacy">Privacy Policy</a>
+            </div>
+
+        </div>
+
+        <!-- COPYRIGHT -->
+        <div class="trust-footer-bottom">
+            <span>© 2026 Fairtax Farmers Mart</span>
+            <span>Startup prototype · Aklan, Philippines</span>
+        </div>
+
+    </footer>
+
+</div>
+
+@code {
+    private bool menuOpen = false;
+
+    private void ToggleMenu()
+    {
+        menuOpen = !menuOpen;
+    }
+
+    private void CloseMenu()
+    {
+        menuOpen = false;
+    }
+}

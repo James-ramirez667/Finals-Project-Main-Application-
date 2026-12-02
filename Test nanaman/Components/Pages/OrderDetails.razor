@@ -1,0 +1,256 @@
+﻿@page "/order/{OrderId}"
+@using Fairtax.Services
+@using Test_nanaman.Components.Layout
+@implements IDisposable
+@inject OrderService Orders
+
+<PageTitle>Order @OrderId | Fairtax Farmers Mart</PageTitle>
+
+<div class="buyer-page">
+
+    <BuyerHeader Active="orders" />
+
+    <main class="buyer-main">
+
+        @if (order is null)
+        {
+            <div class="buyer-empty">
+                <span>🔍</span>
+                <h2>Order not found</h2>
+                <p>We couldn't find an order with that number.</p>
+                <a href="/orders" class="buyer-btn">View My Orders</a>
+            </div>
+        }
+        else
+        {
+            @if (Placed)
+            {
+                <div class="order-thanks">
+                    <span>✿</span>
+                    <h1>Thank you, @FirstName!</h1>
+                    <p>
+                        Your order <b>@order.Id</b> has been placed. This is a prototype,
+                        so no real payment or order was submitted.
+                    </p>
+                </div>
+            }
+            else
+            {
+                <div class="buyer-heading">
+                    <a href="/orders" class="breadcrumb-back">← All orders</a>
+                    <span class="section-kicker">ORDER DETAILS</span>
+                    <h1>Order <em>@order.Id</em></h1>
+                </div>
+            }
+
+            <section class="order-status-card">
+                <div class="order-status-top">
+                    <div>
+                        <small>Placed on @order.CreatedAt.ToString("MMMM d, yyyy · h:mm tt")</small>
+                        <strong>@order.ItemCount item@(order.ItemCount == 1 ? "" : "s") · ₱@order.Total.ToString("N2")</strong>
+                    </div>
+                    <span class="status-badge @order.StatusCss">@order.StatusText</span>
+                </div>
+
+                @if (order.Status == OrderStatus.Cancelled)
+                {
+                    <div class="order-cancelled">This order was cancelled.</div>
+                }
+                else
+                {
+                    <div class="timeline">
+                        @for (var i = 0; i < steps.Length; i++)
+                        {
+                            var index = i;
+                            var done = order.Status == OrderStatus.Delivered || index < (int)order.Status;
+                            var current = order.Status != OrderStatus.Delivered && index == (int)order.Status;
+
+                            <div class="timeline-step @(done ? "done" : "") @(current ? "current" : "")">
+                                <div class="timeline-dot">@(done ? "✓" : steps[index].Icon)</div>
+                                <span>@steps[index].Label</span>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div class="order-actions">
+                    <a href="/marketplace" class="buyer-btn buyer-btn-outline">Continue Shopping</a>
+
+                    @if (order.Status == OrderStatus.Pending)
+                    {
+                        <button class="buyer-btn buyer-btn-danger" @onclick="Cancel">Cancel order</button>
+                    }
+
+                    @if (order.Status != OrderStatus.Delivered && order.Status != OrderStatus.Cancelled)
+                    {
+                        <button class="buyer-btn buyer-btn-ghost" @onclick="Advance">
+                            Demo: next status →
+                        </button>
+                    }
+                </div>
+            </section>
+
+            <div class="order-grid">
+
+                <div class="order-col">
+
+                    <section class="checkout-card">
+                        <div class="checkout-section-heading">
+                            <span class="checkout-number">🚚</span>
+                            <div>
+                                <h2>@(order.IsPickup ? "Pickup details" : "Delivery details")</h2>
+                                <p>@order.DeliveryMethod</p>
+                            </div>
+                        </div>
+
+                        <div class="info-rows">
+                            <div><span>Name</span><b>@order.CustomerName</b></div>
+                            <div><span>Mobile</span><b>@order.Phone</b></div>
+                            <div><span>Email</span><b>@order.Email</b></div>
+                            @if (!order.IsPickup)
+                            {
+                                <div><span>Address</span><b>@order.Address, @order.Municipality, Aklan</b></div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(order.Notes))
+                            {
+                                <div><span>Notes</span><b>@order.Notes</b></div>
+                            }
+                        </div>
+                    </section>
+
+                    <section class="checkout-card">
+                        <div class="checkout-section-heading">
+                            <span class="checkout-number">₱</span>
+                            <div>
+                                <h2>Payment</h2>
+                                <p>@order.PaymentMethod</p>
+                            </div>
+                        </div>
+
+                        @if (order.PaymentMethod == "Cash on Delivery")
+                        {
+                            <p class="order-pay-note">
+                                Please prepare <b>₱@order.Total.ToString("N2")</b> and pay when your order arrives.
+                            </p>
+                        }
+                        else if (order.PaymentMethod == "Bank Transfer")
+                        {
+                            <div class="checkout-payment-info">
+                                <strong>Bank transfer details</strong>
+                                <div><span>Bank</span><b>Sample Bank</b></div>
+                                <div><span>Account name</span><b>Fairtax Farmers Mart</b></div>
+                                <div><span>Account number</span><b>0000 0000 0000</b></div>
+                                <div><span>Amount</span><b>₱@order.Total.ToString("N2")</b></div>
+                                <p>Sample details for demonstration only. Do not send real payments.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="checkout-payment-info">
+                                <strong>@order.PaymentMethod payment details</strong>
+                                <div><span>Account name</span><b>Fairtax Farmers Mart</b></div>
+                                <div><span>Mobile number</span><b>09XX XXX XXXX</b></div>
+                                <div><span>Amount</span><b>₱@order.Total.ToString("N2")</b></div>
+                                <p>Sample details for demonstration only. Do not send real payments.</p>
+                            </div>
+                        }
+                    </section>
+
+                </div>
+
+                <aside class="order-col">
+                    <div class="checkout-summary order-summary">
+                        <span class="checkout-kicker">YOUR PURCHASE</span>
+                        <h2>Items</h2>
+
+                        @foreach (var line in order.Lines)
+                        {
+                            <div class="checkout-product">
+                                <div class="checkout-product-image">@line.Emoji</div>
+                                <div class="checkout-product-info">
+                                    <strong>@line.Name</strong>
+                                    <small>@line.Quantity × ₱@line.Price.ToString("N2") / @line.Unit</small>
+                                </div>
+                                <strong>₱@line.LineTotal.ToString("N2")</strong>
+                            </div>
+                        }
+
+                        <div class="checkout-summary-divider"></div>
+
+                        <div class="checkout-total-row">
+                            <span>Subtotal</span>
+                            <strong>₱@order.Subtotal.ToString("N2")</strong>
+                        </div>
+                        <div class="checkout-total-row">
+                            <span>Delivery Fee</span>
+                            <strong>@(order.DeliveryFee == 0 ? "Free" : "₱" + order.DeliveryFee.ToString("N2"))</strong>
+                        </div>
+
+                        <div class="checkout-summary-divider"></div>
+
+                        <div class="checkout-grand-total">
+                            <span>Total</span>
+                            <strong>₱@order.Total.ToString("N2")</strong>
+                        </div>
+                    </div>
+                </aside>
+
+            </div>
+        }
+
+    </main>
+
+    <BuyerFooter />
+
+</div>
+
+@code {
+    [Parameter] public string OrderId { get; set; } = "";
+
+    [Parameter, SupplyParameterFromQuery]
+    public bool Placed { get; set; }
+
+    private Order? order;
+
+    private (string Label, string Icon)[] steps => new[]
+    {
+        ("Order placed", "🧾"),
+        ("Preparing", "🥬"),
+        (order is { IsPickup: true } ? "Ready for pickup" : "Out for delivery",
+         order is { IsPickup: true } ? "🧺" : "🚚"),
+        (order is { IsPickup: true } ? "Picked up" : "Delivered", "🏠")
+    };
+
+    private string FirstName =>
+        order is null ? "" : order.CustomerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+
+    protected override void OnInitialized()
+    {
+        Orders.OnChange += HandleChanged;
+    }
+
+    protected override void OnParametersSet()
+    {
+        order = Orders.Get(OrderId);
+    }
+
+    private void HandleChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel()
+    {
+        Orders.Cancel(OrderId);
+    }
+
+    private void Advance()
+    {
+        Orders.Advance(OrderId);
+    }
+
+    public void Dispose()
+    {
+        Orders.OnChange -= HandleChanged;
+    }
+}

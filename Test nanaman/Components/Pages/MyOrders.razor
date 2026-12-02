@@ -1,0 +1,115 @@
+﻿@page "/orders"
+@using Fairtax.Services
+@using Test_nanaman.Components.Layout
+@implements IDisposable
+@inject OrderService Orders
+
+<PageTitle>My Orders | Fairtax Farmers Mart</PageTitle>
+
+<div class="buyer-page">
+
+    <BuyerHeader Active="orders" />
+
+    <main class="buyer-main">
+
+        <div class="buyer-heading">
+            <span class="section-kicker">YOUR PURCHASES</span>
+            <h1>My <em>orders.</em></h1>
+            <p>Track what you've ordered from local farmers and producers.</p>
+        </div>
+
+        @if (Orders.All.Count == 0)
+        {
+            <div class="buyer-empty">
+                <span>🧺</span>
+                <h2>No orders yet</h2>
+                <p>When you place an order, it will show up here.</p>
+                <a href="/marketplace" class="buyer-btn">Start Shopping</a>
+            </div>
+        }
+        else
+        {
+            <div class="orders-filter">
+                <button class="category-chip @(filter == "all" ? "selected" : "")" @onclick='() => filter = "all"'>All</button>
+                <button class="category-chip @(filter == "active" ? "selected" : "")" @onclick='() => filter = "active"'>Active</button>
+                <button class="category-chip @(filter == "done" ? "selected" : "")" @onclick='() => filter = "done"'>Completed</button>
+            </div>
+
+            @if (!Filtered().Any())
+            {
+                <div class="buyer-empty">
+                    <span>🌿</span>
+                    <h2>Nothing here</h2>
+                    <p>No orders match this filter.</p>
+                </div>
+            }
+
+            <div class="orders-list">
+                @foreach (var order in Filtered())
+                {
+                    <a class="order-card" href="/order/@order.Id">
+                        <div class="order-card-top">
+                            <div>
+                                <strong>@order.Id</strong>
+                                <small>@order.CreatedAt.ToString("MMM d, yyyy · h:mm tt")</small>
+                            </div>
+                            <span class="status-badge @order.StatusCss">@order.StatusText</span>
+                        </div>
+
+                        <div class="order-card-items">
+                            <div class="order-emojis">
+                                @foreach (var line in order.Lines.Take(4))
+                                {
+                                    <span>@line.Emoji</span>
+                                }
+                                @if (order.Lines.Count > 4)
+                                {
+                                    <span class="more">+@(order.Lines.Count - 4)</span>
+                                }
+                            </div>
+                            <p>@order.ItemCount item@(order.ItemCount == 1 ? "" : "s") · @order.PaymentMethod</p>
+                        </div>
+
+                        <div class="order-card-bottom">
+                            <strong>₱@order.Total.ToString("N2")</strong>
+                            <span>View details →</span>
+                        </div>
+                    </a>
+                }
+            </div>
+        }
+
+    </main>
+
+    <BuyerFooter />
+
+</div>
+
+@code {
+    private string filter = "all";
+
+    protected override void OnInitialized()
+    {
+        Orders.OnChange += HandleChanged;
+    }
+
+    private void HandleChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private IEnumerable<Order> Filtered()
+    {
+        return filter switch
+        {
+            "active" => Orders.All.Where(o => o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled)),
+            "done" => Orders.All.Where(o => o.Status is OrderStatus.Delivered or OrderStatus.Cancelled),
+            _ => Orders.All
+        };
+    }
+
+    public void Dispose()
+    {
+        Orders.OnChange -= HandleChanged;
+    }
+}
