@@ -15,7 +15,9 @@ public class Product
     public string Location { get; set; } = "";
     public int Stock { get; set; }
     public bool Featured { get; set; }
+    public string FeaturedRequestStatus { get; set; } = "None";
 }
+
 
 
 public class ProductService
@@ -79,6 +81,25 @@ public class ProductService
         catch (Exception ex)
         {
             LoadError = $"Could not archive product: {ex.Message}";
+        }
+    }
+
+    public async Task RequestFeaturedAsync(int id)
+    {
+        try
+        {
+            LoadError = null;
+            var response = await _http.PostAsync($"api/products/{id}/request-featured", null);
+            if (!response.IsSuccessStatusCode)
+            {
+                LoadError = await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadProductsAsync();
+        }
+        catch (Exception ex)
+        {
+            LoadError = $"Could not submit featured request: {ex.Message}";
         }
     }
 

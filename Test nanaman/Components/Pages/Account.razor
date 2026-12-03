@@ -1,0 +1,89 @@
+@page "/account"
+@using Fairtax.Services
+@using Test_nanaman.Components.Layout
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<PageTitle>My Account | Fairtax Farmers Mart</PageTitle>
+
+<div class="buyer-page">
+    <BuyerHeader Active="account" />
+
+    <main class="buyer-main account-main">
+        @if (Auth.CurrentUser is null)
+        {
+            <div class="buyer-empty">
+                <span>👤</span>
+                <h2>Sign in to view your account</h2>
+                <p>Your profile and order receipts are available after you sign in.</p>
+                <a class="buyer-btn" href="/login?returnUrl=/account">Sign In</a>
+            </div>
+        }
+        else
+        {
+            <div class="buyer-heading">
+                <span class="section-kicker">YOUR FAIRTAX PROFILE</span>
+                <h1>My <em>account.</em></h1>
+                <p>Manage your account details and find your orders and receipts.</p>
+            </div>
+
+            <section class="account-card">
+                <div class="account-avatar">@GetInitials()</div>
+                <div class="account-card-heading">
+                    <span class="section-kicker">ACCOUNT INFORMATION</span>
+                    <h2>@Auth.CurrentUser.FirstName @Auth.CurrentUser.LastName</h2>
+                    <p>@Auth.CurrentUser.Role</p>
+                </div>
+                <div class="account-details">
+                    <div><span>Email address</span><strong>@Auth.CurrentUser.Email</strong></div>
+                    <div><span>Mobile number</span><strong>@(string.IsNullOrWhiteSpace(Auth.CurrentUser.MobileNumber) ? "Not provided" : Auth.CurrentUser.MobileNumber)</strong></div>
+                    <div><span>Account type</span><strong>@Auth.CurrentUser.Role</strong></div>
+                    <div><span>Account ID</span><strong>@Auth.CurrentUser.UserId</strong></div>
+                </div>
+                <p class="account-note">Profile editing and password changes are not available yet. Contact Fairtax support if your account details need updating.</p>
+            </section>
+
+            <section class="account-actions-grid">
+                <a class="account-action-card" href="/account/receipts">
+                    <span>🧾</span>
+                    <div><strong>View receipts</strong><small>See your past orders and download PDF receipts.</small></div>
+                    <b>↗</b>
+                </a>
+                <a class="account-action-card" href="/orders">
+                    <span>📦</span>
+                    <div><strong>My orders</strong><small>Check the status and details of your orders.</small></div>
+                    <b>↗</b>
+                </a>
+                @if (Auth.IsFarmerOrProducer)
+                {
+                    <a class="account-action-card" href="/seller/account">
+                        <span>🌱</span>
+                        <div><strong>Seller account</strong><small>Manage your farmer / producer portal account.</small></div>
+                        <b>↗</b>
+                    </a>
+                }
+            </section>
+
+            <div class="account-signout-row">
+                <button type="button" class="buyer-btn buyer-btn-danger" @onclick="SignOut">Sign Out</button>
+            </div>
+        }
+    </main>
+
+    <BuyerFooter />
+</div>
+
+@code {
+    private string GetInitials()
+    {
+        var first = Auth.CurrentUser?.FirstName.FirstOrDefault() ?? ' ';
+        var last = Auth.CurrentUser?.LastName.FirstOrDefault() ?? ' ';
+        return $"{first}{last}".Trim().ToUpperInvariant();
+    }
+
+    private void SignOut()
+    {
+        Auth.Logout();
+        Navigation.NavigateTo("/");
+    }
+}

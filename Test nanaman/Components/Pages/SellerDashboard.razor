@@ -5,10 +5,11 @@
 @implements IDisposable
 @inject AuthService Auth
 @inject NavigationManager Navigation
+@inject ProductService Products
 @inject OrderService Orders
 @inject ReceiptPdfService ReceiptPdf
 @inject IJSRuntime JS
-@inject ProductService Products
+
 
 <PageTitle>Seller Dashboard | Fairtax</PageTitle>
 
@@ -66,6 +67,152 @@
                     <span class="page-kicker">ORDER MANAGEMENT</span>
                     <h2>Recent Orders</h2>
                 </div>
+                <section class="seller-card" style="background: #ffffff; border: 1px solid #e6e2d6; border-radius: 16px; padding: 1.5rem; margin-top: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                        <div>
+                            <span style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; color: #787569; text-transform: uppercase;">
+                                PRODUCE INVENTORY
+                            </span>
+                            <h2 style="margin: 0.2rem 0 0; font-size: 1.25rem; color: #1f2918;">Manage Products</h2>
+                        </div>
+
+                        <button type="button"
+                                @onclick="ToggleAddForm"
+                                style="background: #2d3b22; color: #ffffff; border: none; padding: 0.6rem 1.15rem; border-radius: 999px; font-weight: 600; cursor: pointer;">
+                            @(showAddProductForm ? "× Cancel" : "+ Add Produce")
+                        </button>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(productMessage))
+                    {
+                        <div style="background: #f0f4eb; color: #2d3b22; border: 1px solid #c5d1b8; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.9rem;">
+                            @productMessage
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(Products.LoadError))
+                    {
+                        <div style="background: #fee2e2; color: #991b1b; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.9rem;">
+                            @Products.LoadError
+                        </div>
+                    }
+
+                    @if (showAddProductForm)
+                    {
+                        <div style="background: #faf8f2; border: 1px solid #e6e2d6; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem;">
+                            <h3 style="margin: 0 0 1rem; font-size: 1rem; color: #1f2918;">New Harvest Listing</h3>
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem;">Product Name *</label>
+                                    <input @bind="newProduct.Name" placeholder="e.g., Fresh Talong" style="width: 100%; padding: 0.55rem; border: 1px solid #d6d2c4; border-radius: 8px;" />
+                                </div>
+
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem;">Category *</label>
+                                    <select @bind="newProduct.Category" style="width: 100%; padding: 0.55rem; border: 1px solid #d6d2c4; border-radius: 8px; background: #fff;">
+                                        <option value="Vegetables">Vegetables</option>
+                                        <option value="Fruits">Fruits</option>
+                                        <option value="Rice & Grains">Rice & Grains</option>
+                                        <option value="Local Goods">Local Goods</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem;">Price (₱) *</label>
+                                    <input type="number" step="0.01" @bind="newProduct.Price" style="width: 100%; padding: 0.55rem; border: 1px solid #d6d2c4; border-radius: 8px;" />
+                                </div>
+
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem;">Unit *</label>
+                                    <input @bind="newProduct.Unit" placeholder="kg, bundle, pack" style="width: 100%; padding: 0.55rem; border: 1px solid #d6d2c4; border-radius: 8px;" />
+                                </div>
+
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem;">Available Stock *</label>
+                                    <input type="number" @bind="newProduct.Stock" style="width: 100%; padding: 0.55rem; border: 1px solid #d6d2c4; border-radius: 8px;" />
+                                </div>
+
+                                <div>
+                                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem;">Location *</label>
+                                    <input @bind="newProduct.Location" placeholder="e.g., Numancia, Aklan" style="width: 100%; padding: 0.55rem; border: 1px solid #d6d2c4; border-radius: 8px;" />
+                                </div>
+                            </div>
+
+                            <div style="margin-top: 0.85rem;">
+                                <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.3rem;">Description</label>
+                                <textarea @bind="newProduct.Description" rows="2" placeholder="Describe freshness, harvest date, or quality..." style="width: 100%; padding: 0.55rem; border: 1px solid #d6d2c4; border-radius: 8px;"></textarea>
+                            </div>
+
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 1rem;">
+                                <label style="display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; cursor: pointer;">
+                                    <input type="checkbox" @bind="requestFeatured" />
+                                    <span>Request <strong>Popular / Featured</strong> badge <small style="color: #787569;">(Requires admin approval)</small></span>
+                                </label>
+
+                                <button type="button"
+                                        disabled="@isSavingProduct"
+                                        @onclick="SaveNewProduct"
+                                        style="background: #2d3b22; color: #ffffff; border: none; padding: 0.6rem 1.35rem; border-radius: 999px; font-weight: 600; cursor: pointer;">
+                                    @(isSavingProduct ? "Saving..." : "Publish Product ↗")
+                                </button>
+                            </div>
+                        </div>
+                    }
+
+                    @if (!Products.All.Any())
+                    {
+                        <p style="color: #787569; font-size: 0.92rem; margin: 0;">
+                            No active products listed yet. Click <strong>+ Add Produce</strong> to publish your first item.
+                        </p>
+                    }
+                    else
+                    {
+                        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                            @foreach (var item in Products.All)
+                            {
+                                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.9rem 1rem; border: 1px solid #ebe7dc; border-radius: 12px; background: #fcfbf7;">
+                                    <div>
+                                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                            <strong style="color: #1f2918; font-size: 1rem;">@item.Name</strong>
+                                            <span style="font-size: 0.75rem; background: #edeae0; color: #4f5446; padding: 0.15rem 0.55rem; border-radius: 999px;">
+                                                @item.Category
+                                            </span>
+                                            @if (item.Featured)
+                                            {
+                                                <span style="font-size: 0.7rem; background: #f3c64f; color: #1f2918; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px;">
+                                                    POPULAR
+                                                </span>
+                                            }
+                                            else if (item.FeaturedRequestStatus == "Pending")
+                                            {
+                                                <span style="font-size: 0.7rem; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 999px;">
+                                                    ⏳ Featured Request Pending
+                                                </span>
+                                            }
+                                            else if (item.FeaturedRequestStatus == "Rejected")
+                                            {
+                                                <span style="font-size: 0.7rem; background: #fee2e2; color: #991b1b; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 999px;">
+                                                    Featured Declined
+                                                </span>
+                                            }
+                                        </div>
+                                        <small style="color: #6b685e; display: block; margin-top: 0.25rem;">
+                                            ₱@item.Price.ToString("N2") / @item.Unit · Stock: @item.Stock @item.Unit · 📍 @item.Location
+                                        </small>
+                                    </div>
+
+                                    <button type="button"
+                                            disabled="@(archivingId == item.Id)"
+                                            @onclick="() => ArchiveProduct(item)"
+                                            style="border: 1px solid #d9b8b4; background: #fff5f5; color: #991b1b; padding: 0.45rem 0.95rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; cursor: pointer;">
+                                        @(archivingId == item.Id ? "Archiving..." : "Archive")
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
             </div>
 
             @if (!string.IsNullOrWhiteSpace(orderLoadError))
@@ -192,6 +339,11 @@
     private string? orderLoadError;
     private string? receiptDownloadErrorOrderId;
     private string receiptDownloadError = "";
+    private bool showAddProductForm = false;
+    private bool isSavingProduct = false;
+    private bool requestFeatured = false;
+    private int? archivingId = null;
+    private string productMessage = "";
 
     protected override async Task OnInitializedAsync()
     {
@@ -244,5 +396,85 @@
     public void Dispose()
     {
         Orders.OnChange -= HandleOrdersChanged;
+    }
+
+    private Fairtax.Services.Product newProduct = new()
+    {
+        Category = "Vegetables",
+        Unit = "kg",
+        Location = "Numancia, Aklan",
+        Stock = 10
+    };
+
+    private void ToggleAddForm()
+    {
+        productMessage = "";
+        showAddProductForm = !showAddProductForm;
+    }
+
+    private async Task SaveNewProduct()
+    {
+        productMessage = "";
+
+        if (string.IsNullOrWhiteSpace(newProduct.Name) ||
+            string.IsNullOrWhiteSpace(newProduct.Unit) ||
+            string.IsNullOrWhiteSpace(newProduct.Location) ||
+            newProduct.Price <= 0)
+        {
+            productMessage = "Please fill in the product name, price, unit, and location.";
+            return;
+        }
+        isSavingProduct = true;
+
+        newProduct.Seller = Auth.CurrentUser is not null
+            ? $"{Auth.CurrentUser.FirstName} {Auth.CurrentUser.LastName}".Trim()
+            : "Fairtax Local Farmer";
+
+        newProduct.Featured = false;
+        newProduct.FeaturedRequestStatus = requestFeatured ? "Pending" : "None";
+
+        await Products.AddProductAsync(newProduct);
+
+        isSavingProduct = false;
+
+        if (string.IsNullOrEmpty(Products.LoadError))
+        {
+            productMessage = $"\"{newProduct.Name}\" has been published to the marketplace!";
+            showAddProductForm = false;
+            requestFeatured = false;
+            newProduct = new Fairtax.Services.Product
+            {
+                Category = "Vegetables",
+                Unit = "kg",
+                Location = "Numancia, Aklan",
+                Stock = 10
+            };
+        }
+    }
+
+    private async Task ArchiveProduct(Fairtax.Services.Product item)
+    {
+        productMessage = "";
+        archivingId = item.Id;
+
+        await Products.ArchiveProductAsync(item.Id);
+
+        archivingId = null;
+
+        if (string.IsNullOrEmpty(Products.LoadError))
+        {
+            productMessage = $"\"{item.Name}\" was moved to ArchivedProducts.";
+        }
+    }
+
+    private async Task RequestProductFeatured(Fairtax.Services.Product item)
+    {
+        productMessage = "";
+        await Products.RequestFeaturedAsync(item.Id);
+
+        if (string.IsNullOrEmpty(Products.LoadError))
+        {
+            productMessage = $"Featured request for \"{item.Name}\" sent to Admin for review.";
+        }
     }
 }

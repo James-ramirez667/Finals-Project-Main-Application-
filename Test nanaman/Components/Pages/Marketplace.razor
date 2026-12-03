@@ -25,11 +25,15 @@
         </nav>
 
         <div class="header-actions">
-            <a href="/login" class="nav-login">Sign In</a>
+            @if (!Auth.IsLoggedIn)
+            {
+                <a href="/login" class="nav-login">Sign In</a>
+            }
             @if (Auth.IsFarmerOrProducer)
             {
                 <a href="/seller/dashboard" class="seller-portal-button">🌱 Seller Portal</a>
             }
+            <HeaderAccountButton />
             <button class="market-cart-button" @onclick="ToggleCart">
                 🛒 Cart
                 <span>@CartCount</span>

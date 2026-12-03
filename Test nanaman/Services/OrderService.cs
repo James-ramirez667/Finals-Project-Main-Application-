@@ -65,6 +65,7 @@ public class OrderService
 {
     private readonly HttpClient _http;
     private readonly List<Order> _orders = new();
+    private readonly Dictionary<int, List<Order>> _ordersByUserId = new();
 
     public event Action? OnChange;
 
@@ -76,8 +77,16 @@ public class OrderService
     public IReadOnlyList<Order> All =>
         _orders.OrderByDescending(o => o.CreatedAt).ToList();
 
+    public IReadOnlyList<Order> ForUser(int userId) =>
+        _ordersByUserId.TryGetValue(userId, out var orders)
+            ? orders.OrderByDescending(order => order.CreatedAt).ToList()
+            : Array.Empty<Order>();
+
     public Order? Get(string id) =>
-        _orders.FirstOrDefault(o => o.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        _orders.FirstOrDefault(order => order.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ??
+        _ordersByUserId.Values
+            .SelectMany(orders => orders)
+            .FirstOrDefault(order => order.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
     // Fetch all orders from SQL Server API (for Admin / Farmer dashboard)
     public async Task<string?> LoadAllOrdersAsync()
@@ -118,24 +127,37 @@ public class OrderService
         }
     }
 
-    // Fetch orders for a specific logged-in user
-    public async Task LoadUserOrdersAsync(int userId)
+    // Fetch orders for a specific logged-in user without replacing the seller's order list.
+    public async Task<string?> LoadUserOrdersAsync(int userId)
     {
         try
         {
-            var apiOrders = await _http.GetFromJsonAsync<List<ApiOrderResponse>>($"api/orders/user/{userId}");
-            if (apiOrders is null) return;
-
-            _orders.Clear();
-            foreach (var o in apiOrders)
+            using var response = await _http.GetAsync($"api/orders/user/{userId}");
+            if (!response.IsSuccessStatusCode)
             {
-                _orders.Add(MapFromApi(o));
+                var error = await response.Content.ReadAsStringAsync();
+                return string.IsNullOrWhiteSpace(error)
+                    ? $"Could not load your orders (HTTP {(int)response.StatusCode})."
+                    : $"Could not load your orders: {error.Trim('"')}";
             }
+
+            var apiOrders = await response.Content.ReadFromJsonAsync<List<ApiOrderResponse>>();
+            if (apiOrders is null)
+            {
+                return "The server returned an empty order response.";
+            }
+
+            _ordersByUserId[userId] = apiOrders.Select(MapFromApi).ToList();
             OnChange?.Invoke();
+            return null;
         }
-        catch
+        catch (HttpRequestException ex)
         {
-            // Keep existing cached list if offline
+            return $"Could not connect to the orders server: {ex.Message}";
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            return $"The orders server returned invalid data: {ex.Message}";
         }
     }
 
@@ -182,6 +204,13 @@ public class OrderService
             order.Status = OrderStatus.Pending;
 
             _orders.Add(order);
+            if (!_ordersByUserId.TryGetValue(order.UserId, out var userOrders))
+            {
+                userOrders = new List<Order>();
+                _ordersByUserId[order.UserId] = userOrders;
+            }
+
+            userOrders.Add(order);
             OnChange?.Invoke();
 
             return (true, order, "");

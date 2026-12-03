@@ -729,3 +729,122 @@
         grid-template-columns: 1fr;
     }
 }
+
+.seller-account-page {
+    width: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.seller-profile-card {
+    padding: 30px;
+}
+
+.seller-profile-heading {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--seller-border);
+}
+
+.seller-profile-avatar {
+    width: 58px;
+    height: 58px;
+    font-size: 20px;
+}
+
+.seller-profile-heading h2 {
+    margin: 7px 0 4px;
+    color: var(--seller-green);
+    font-size: 22px;
+}
+
+.seller-profile-heading p {
+    margin: 0;
+    color: var(--seller-muted);
+    font-size: 12px;
+}
+
+.seller-profile-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    padding: 22px 0;
+}
+
+.seller-profile-details span,
+.seller-profile-details strong {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.seller-profile-details span {
+    margin-bottom: 5px;
+    color: var(--seller-muted);
+    font-size: 11px;
+}
+
+.seller-profile-details strong {
+    color: var(--seller-text);
+    font-size: 13px;
+}
+
+.seller-profile-note {
+    margin: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--seller-border);
+    color: var(--seller-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.seller-profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.seller-profile-actions .buyer-switch {
+    justify-content: center;
+    color: var(--seller-green);
+    border-color: var(--seller-border);
+}
+
+.seller-signout-button {
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 1px solid #c4604c;
+    border-radius: 8px;
+    background: transparent;
+    color: #a34232;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.seller-account-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.seller-account-link:hover strong {
+    text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+    .seller-profile-card {
+        padding: 20px 16px;
+    }
+
+    .seller-profile-details {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .seller-profile-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}

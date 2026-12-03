@@ -22,14 +22,27 @@
         <div class="header-actions">
             @if (Auth.IsLoggedIn)
             {
-                <span class="nav-login">Hi, @Auth.CurrentUser?.FirstName</span>
-
                 @if (Auth.CurrentUser?.Role == "Farmer / Producer")
                 {
-                    <a href="/seller" class="nav-login">🌱 Seller Portal</a>
+                    <a href="/seller"
+                       class="nav-login"
+                       style="display: inline-flex; align-items: center; gap: 0.45rem; border: 1px solid #2d3b22; background: transparent; color: #2d3b22; padding: 0.55rem 1.15rem; border-radius: 999px; font-weight: 600; text-decoration: none;">
+                        🌱 Seller Portal
+                    </a>
                 }
 
-                <button type="button" class="nav-login" @onclick="Auth.Logout">
+                <div title="@Auth.CurrentUser?.FirstName (@Auth.CurrentUser?.Role)"
+                     style="display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid #2d3b22; border-radius: 50%; background: transparent; color: #2d3b22;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                </div>
+
+                <button type="button"
+                        class="header-cta"
+                        style="border: none; cursor: pointer;"
+                        @onclick="Auth.Logout">
                     Sign Out
                 </button>
             }
@@ -80,7 +93,14 @@
         <a href="/#story" @onclick="CloseMenu">Our Story</a>
         <a href="/marketplace" @onclick="CloseMenu">Marketplace</a>
         <a href="/#how" @onclick="CloseMenu">How It Works</a>
-        <a href="/login" @onclick="CloseMenu">Sign In</a>
+        @if (Auth.IsLoggedIn)
+        {
+            <a href="@(Auth.IsFarmerOrProducer ? "/seller/account" : "/account")" @onclick="CloseMenu">My Account</a>
+        }
+        else
+        {
+            <a href="/login" @onclick="CloseMenu">Sign In</a>
+        }
         <a href="/register" @onclick="CloseMenu">Join the community ↗</a>
     </nav>
 

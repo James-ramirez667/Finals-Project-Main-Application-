@@ -1,9 +1,28 @@
+@using Fairtax.Services
+@implements IDisposable
+@inject AuthService Auth
+
 @code {
     private bool menuOpen;
+
+    protected override void OnInitialized()
+    {
+        Auth.OnAuthStateChanged += HandleAuthChanged;
+    }
+
+    private void HandleAuthChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
 
     private void ToggleMenu() => menuOpen = !menuOpen;
 
     private void CloseMenu() => menuOpen = false;
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
+    }
 }
 
 <header class="site-header">
@@ -20,7 +39,11 @@
     </nav>
 
     <div class="header-actions">
-        <a href="/login" class="nav-login">Sign In</a>
+        @if (!Auth.IsLoggedIn)
+        {
+            <a href="/login" class="nav-login">Sign In</a>
+        }
+        <HeaderAccountButton />
         <a href="/register" class="header-cta">Join the community ↗</a>
     </div>
 
@@ -51,6 +74,13 @@
     <a href="/#story" @onclick="CloseMenu">Our Story</a>
     <a href="/marketplace" @onclick="CloseMenu">Marketplace</a>
     <a href="/#how" @onclick="CloseMenu">How It Works</a>
-    <a href="/login" @onclick="CloseMenu">Sign In</a>
+    @if (Auth.IsLoggedIn)
+    {
+        <a href="@(Auth.IsFarmerOrProducer ? "/seller/account" : "/account")" @onclick="CloseMenu">My Account</a>
+    }
+    else
+    {
+        <a href="/login" @onclick="CloseMenu">Sign In</a>
+    }
     <a href="/register" @onclick="CloseMenu">Join the community ↗</a>
 </nav>
