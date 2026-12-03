@@ -1,0 +1,244 @@
+﻿@page "/seller"
+@page "/seller/dashboard"
+@layout Test_nanaman.Components.Layout.SellerLayout
+@using Fairtax.Services
+@implements IDisposable
+@inject Fairtax.Services.AuthService Auth
+@inject OrderService Orders
+@inject ReceiptPdfService ReceiptPdf
+@inject IJSRuntime JS
+
+<PageTitle>Seller Dashboard | Fairtax</PageTitle>
+
+<div class="dashboard-page">
+
+    <header class="dashboard-header">
+        <div>
+            <span class="page-kicker">SELLER OVERVIEW</span>
+            <h1>Good morning, @(Auth.CurrentUser?.FirstName ?? "Farmer")!</h1>
+            <p>Here's what's happening with your farm today.</p>
+        </div>
+
+        <div class="dashboard-date">
+            <span>✳</span> Fairtax Seller Portal
+        </div>
+    </header>
+
+    <section class="dashboard-stats">
+
+        <div class="stat-card">
+            <div class="stat-icon">▤</div>
+            <span>Orders Received</span>
+            <h2>@Orders.All.Count</h2>
+            <small>Saved customer orders</small>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">▣</div>
+            <span>Pending Orders</span>
+            <h2>@Orders.All.Count(order => order.Status == OrderStatus.Pending)</h2>
+            <small>Orders awaiting confirmation</small>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">₱</div>
+            <span>Total Order Value</span>
+            <h2>₱@Orders.All.Sum(order => order.Total).ToString("N2")</h2>
+            <small>Includes payments awaiting confirmation</small>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">♧</div>
+            <span>Receipts Available</span>
+            <h2>@Orders.All.Count</h2>
+            <small>Orders with downloadable receipts</small>
+        </div>
+
+    </section>
+
+    <section class="dashboard-content">
+
+        <div class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <span class="page-kicker">ORDER MANAGEMENT</span>
+                    <h2>Recent Orders</h2>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(orderLoadError))
+            {
+                <p class="seller-orders-message">@orderLoadError Showing orders already available in this session.</p>
+            }
+
+            @if (isLoadingOrders)
+            {
+                <p class="seller-orders-message">Loading orders and receipts...</p>
+            }
+            else if (Orders.All.Count == 0)
+            {
+                <p class="seller-orders-message">No saved orders yet. Completed checkout orders will appear here with their receipts.</p>
+            }
+            else
+            {
+                @foreach (var order in Orders.All.Take(10))
+                {
+                    <div class="seller-order-entry">
+                        <div class="order-row">
+                            <div>
+                                <strong>Order #@order.Id</strong>
+                                <small>Customer: @order.CustomerName · @order.CreatedAt.ToLocalTime().ToString("g")</small>
+                                <small>@order.PaymentMethod · @order.DeliveryMethod</small>
+                            </div>
+                            <span class="status @order.StatusCss">@order.StatusText</span>
+                            <strong>₱@order.Total.ToString("N2")</strong>
+                            <button type="button" class="seller-receipt-button" @onclick="() => DownloadReceipt(order)" disabled="@isDownloadingReceipt">
+                                Download receipt PDF
+                            </button>
+                        </div>
+
+                        <details class="seller-order-receipt">
+                            <summary>View receipt details</summary>
+                            <div class="seller-receipt-details">
+                                <div><span>Customer</span><strong>@order.CustomerName</strong></div>
+                                <div><span>Email</span><strong>@order.Email</strong></div>
+                                <div><span>Phone</span><strong>@order.Phone</strong></div>
+                                <div><span>Delivery</span><strong>@order.DeliveryMethod</strong></div>
+                                @if (!string.IsNullOrWhiteSpace(order.Address))
+                                {
+                                    <div><span>Address</span><strong>@order.Address</strong></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(order.Municipality))
+                                {
+                                    <div><span>Municipality</span><strong>@order.Municipality</strong></div>
+                                }
+                                <div><span>Payment</span><strong>@order.PaymentMethod</strong></div>
+                                <div><span>Payment status</span><strong>@GetPaymentStatus(order)</strong></div>
+                                <div><span>Subtotal</span><strong>₱@order.Subtotal.ToString("N2")</strong></div>
+                                <div><span>Delivery fee</span><strong>₱@order.DeliveryFee.ToString("N2")</strong></div>
+                                <div><span>Total</span><strong>₱@order.Total.ToString("N2")</strong></div>
+                                @if (!string.IsNullOrWhiteSpace(order.Notes))
+                                {
+                                    <div><span>Delivery notes</span><strong>@order.Notes</strong></div>
+                                }
+                            </div>
+                            <ul class="seller-receipt-items">
+                                @foreach (var item in order.Lines)
+                                {
+                                    <li>@item.Quantity × @item.Name (@item.Unit) — ₱@item.LineTotal.ToString("N2")</li>
+                                }
+                            </ul>
+                            @if (receiptDownloadErrorOrderId == order.Id)
+                            {
+                                <p class="seller-orders-message">@receiptDownloadError</p>
+                            }
+                        </details>
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="dashboard-panel delivery-panel">
+            <span class="page-kicker">SELLER DELIVERY</span>
+            <h2>Your Responsibilities</h2>
+
+            <div class="delivery-step">
+                <span>01</span>
+                <div>
+                    <strong>Accept orders</strong>
+                    <p>Review customer orders and confirm availability.</p>
+                </div>
+            </div>
+
+            <div class="delivery-step">
+                <span>02</span>
+                <div>
+                    <strong>Prepare products</strong>
+                    <p>Prepare the products for customer delivery.</p>
+                </div>
+            </div>
+
+            <div class="delivery-step">
+                <span>03</span>
+                <div>
+                    <strong>Deliver personally</strong>
+                    <p>Deliver the products to the customer's address.</p>
+                </div>
+            </div>
+
+            <div class="delivery-step">
+                <span>04</span>
+                <div>
+                    <strong>Confirm delivery</strong>
+                    <p>Mark the order as delivered after completion.</p>
+                </div>
+            </div>
+        </div>
+
+    </section>
+
+    <footer class="dashboard-footer">
+        FAIRTAX FARMERS MART · ROOTED IN AKLAN
+    </footer>
+
+</div>
+
+@code {
+    private bool isLoadingOrders;
+    private bool isDownloadingReceipt;
+    private string? orderLoadError;
+    private string? receiptDownloadErrorOrderId;
+    private string receiptDownloadError = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Orders.OnChange += HandleOrdersChanged;
+        isLoadingOrders = true;
+        orderLoadError = await Orders.LoadAllOrdersAsync();
+        isLoadingOrders = false;
+    }
+
+    private void HandleOrdersChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static string GetPaymentStatus(Order order) => order.PaymentMethod switch
+    {
+        "Cash on Delivery" => "Due upon delivery",
+        "GCash" or "Maya" or "Bank Transfer" => "Awaiting payment verification",
+        _ => "Pending"
+    };
+
+    private async Task DownloadReceipt(Order order)
+    {
+        isDownloadingReceipt = true;
+        receiptDownloadError = "";
+        receiptDownloadErrorOrderId = null;
+
+        try
+        {
+            var pdf = ReceiptPdf.Generate(order);
+            var safeOrderId = string.Concat(order.Id.Where(character =>
+                char.IsLetterOrDigit(character) || character == '-'));
+            await JS.InvokeVoidAsync(
+                "fairtaxReceipt.downloadPdf",
+                Convert.ToBase64String(pdf),
+                $"Fairtax-Receipt-{safeOrderId}.pdf");
+        }
+        catch (JSException)
+        {
+            receiptDownloadErrorOrderId = order.Id;
+            receiptDownloadError = "The PDF could not be downloaded. Please try again.";
+        }
+        finally
+        {
+            isDownloadingReceipt = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Orders.OnChange -= HandleOrdersChanged;
+    }
+}

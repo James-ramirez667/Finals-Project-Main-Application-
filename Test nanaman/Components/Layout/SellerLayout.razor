@@ -1,0 +1,95 @@
+﻿@namespace Test_nanaman.Components.Layout
+@inherits LayoutComponentBase
+@inject Fairtax.Services.AuthService Auth
+
+@if (!Auth.IsFarmerOrProducer)
+{
+    <div class="seller-access-denied">
+        <h1>Seller access required</h1>
+        <p>The Seller Portal is available to signed-in Farmer / Producer accounts.</p>
+        @if (Auth.IsLoggedIn)
+        {
+            <a href="/marketplace">Return to Marketplace</a>
+        }
+        else
+        {
+            <a href="/login?returnUrl=/seller/dashboard">Sign in as a Farmer / Producer</a>
+        }
+    </div>
+}
+else
+{
+<div class="seller-app">
+
+    <header class="seller-mobile-header">
+        <button class="menu-toggle" type="button" aria-label="Toggle seller menu" aria-expanded="@isMenuOpen" @onclick="ToggleMenu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="seller-brand mobile-brand">
+            <div class="seller-logo">f.</div>
+            <div>
+                <h2>fairtax</h2>
+                <span>FARMERS MART</span>
+            </div>
+        </div>
+    </header>
+
+    <aside class="seller-sidebar@(isMenuOpen ? " is-open" : string.Empty)">
+
+        <div class="seller-brand">
+            <div class="seller-logo">f.</div>
+            <div>
+                <h2>fairtax</h2>
+                <span>FARMERS MART</span>
+            </div>
+        </div>
+
+        <div class="sidebar-label">SELLER MENU</div>
+
+        <nav class="seller-navigation">
+
+            <NavLink href="/seller" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
+                <span>▦</span> Dashboard
+            </NavLink>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+
+            <a href="/marketplace" class="buyer-switch" @onclick="CloseMenu">
+                <span>🛒</span>
+                <span>
+                    <strong>Switch to Buyer</strong>
+                    <small>Return to marketplace</small>
+                </span>
+                <span>↗</span>
+            </a>
+
+            <div class="seller-account">
+                <div class="seller-avatar">F</div>
+                <div>
+                    <strong>@Auth.CurrentUser?.FirstName @Auth.CurrentUser?.LastName</strong>
+                    <small>Farmer / Producer</small>
+                </div>
+            </div>
+
+        </div>
+
+    </aside>
+
+    <main class="seller-main">
+        @Body
+    </main>
+
+</div>
+}
+
+@code {
+    private bool isMenuOpen;
+
+    private void ToggleMenu() => isMenuOpen = !isMenuOpen;
+
+    private void CloseMenu() => isMenuOpen = false;
+}

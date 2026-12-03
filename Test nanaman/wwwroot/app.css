@@ -1819,6 +1819,25 @@ a {
         color: var(--rust);
     }
 
+.seller-portal-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    border: 1px solid var(--olive);
+    border-radius: 24px;
+    color: var(--olive);
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+    transition: background .2s, color .2s;
+}
+
+.seller-portal-button:hover {
+    background: var(--olive);
+    color: #fff;
+}
+
 @media (max-width: 850px) {
     .header-actions {
         gap: 12px;
@@ -6006,6 +6025,10 @@ html, body {
         color: inherit;
     }
 
+.trust-page .header-cta {
+    color: #fff;
+}
+
 .trust-header {
     min-height: 82px;
     padding: 14px clamp(20px, 6vw, 88px);
@@ -6015,6 +6038,9 @@ html, body {
     gap: 24px;
     border-bottom: 1px solid var(--ft-line);
     background: var(--ft-cream);
+    position: sticky;
+    top: 0;
+    z-index: 40;
 }
 
 .trust-brand {
@@ -7037,4 +7063,3 @@ html, body {
             font-size: 10.5px;
         }
     }
-}

@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject CartService Cart
 @inject NavigationManager Navigation
+@inject AuthService Auth
 
 <header class="site-header">
     <a href="/" class="logo">
@@ -17,6 +18,10 @@
 
     <div class="header-actions">
         <a href="/login" class="nav-login">Sign In</a>
+        @if (Auth.IsFarmerOrProducer)
+        {
+            <a href="/seller/dashboard" class="seller-portal-button">🌱 Seller Portal</a>
+        }
         <button class="market-cart-button" @onclick="GoToCart">
             🛒 Cart
             <span>@Cart.Count</span>
@@ -30,6 +35,12 @@
     protected override void OnInitialized()
     {
         Cart.OnChange += HandleCartChanged;
+        Auth.OnAuthStateChanged += HandleAuthChanged;
+    }
+
+    private void HandleAuthChanged()
+    {
+        InvokeAsync(StateHasChanged);
     }
 
     private void HandleCartChanged()
@@ -45,5 +56,6 @@
     public void Dispose()
     {
         Cart.OnChange -= HandleCartChanged;
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
     }
 }

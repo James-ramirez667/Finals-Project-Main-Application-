@@ -26,6 +26,10 @@
 
         <div class="header-actions">
             <a href="/login" class="nav-login">Sign In</a>
+            @if (Auth.IsFarmerOrProducer)
+            {
+                <a href="/seller/dashboard" class="seller-portal-button">🌱 Seller Portal</a>
+            }
             <button class="market-cart-button" @onclick="ToggleCart">
                 🛒 Cart
                 <span>@CartCount</span>
@@ -376,6 +380,7 @@
     protected override async Task OnInitializedAsync()
     {
         Cart.OnChange += HandleCartChanged;
+        Auth.OnAuthStateChanged += HandleAuthChanged;
         await ProductService.LoadProductsAsync();
     }
 
@@ -457,6 +462,11 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private void HandleAuthChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
     private void GoToCheckout()
     {
         ShowCart = false;
@@ -473,6 +483,7 @@
     public void Dispose()
     {
         Cart.OnChange -= HandleCartChanged;
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
     }
 
     private void ToggleCart()
