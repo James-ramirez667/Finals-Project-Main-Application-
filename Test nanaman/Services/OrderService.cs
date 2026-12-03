@@ -1,4 +1,6 @@
-﻿namespace Fairtax.Services;   // keep the same namespace as CartService
+﻿using System.Net.Http.Json;
+
+namespace Fairtax.Services;
 
 public enum OrderStatus
 {
@@ -13,7 +15,7 @@ public class OrderLine
 {
     public int ProductId { get; set; }
     public string Name { get; set; } = "";
-    public string Emoji { get; set; } = "";
+    public string Emoji { get; set; } = "🌱";
     public decimal Price { get; set; }
     public string Unit { get; set; } = "";
     public int Quantity { get; set; }
@@ -22,7 +24,9 @@ public class OrderLine
 
 public class Order
 {
+    public int DbId { get; set; }
     public string Id { get; set; } = "";
+    public int UserId { get; set; }
     public DateTime CreatedAt { get; set; }
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
 
@@ -57,16 +61,17 @@ public class Order
     public string StatusCss => Status.ToString().ToLowerInvariant();
 }
 
-/// <summary>
-/// In-memory orders for the prototype. Orders are lost when the app closes.
-/// Replace with a database (SQLite) later.
-/// </summary>
 public class OrderService
 {
+    private readonly HttpClient _http;
     private readonly List<Order> _orders = new();
-    private int _counter;
 
     public event Action? OnChange;
+
+    public OrderService(IHttpClientFactory httpClientFactory)
+    {
+        _http = httpClientFactory.CreateClient("FarmApi");
+    }
 
     public IReadOnlyList<Order> All =>
         _orders.OrderByDescending(o => o.CreatedAt).ToList();
@@ -74,36 +79,207 @@ public class OrderService
     public Order? Get(string id) =>
         _orders.FirstOrDefault(o => o.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
-    public Order Place(Order order)
+    // Fetch all orders from SQL Server API (for Admin / Farmer dashboard)
+    public async Task LoadAllOrdersAsync()
     {
-        order.Id = $"FT-{DateTime.Now:yyMMdd}-{++_counter:000}";
-        order.CreatedAt = DateTime.Now;
-        order.Status = OrderStatus.Pending;
-        _orders.Add(order);
-        OnChange?.Invoke();
-        return order;
+        try
+        {
+            var apiOrders = await _http.GetFromJsonAsync<List<ApiOrderResponse>>("api/orders");
+            if (apiOrders is null) return;
+
+            _orders.Clear();
+            foreach (var o in apiOrders)
+            {
+                _orders.Add(MapFromApi(o));
+            }
+            OnChange?.Invoke();
+        }
+        catch
+        {
+            // Keep existing cached list if offline
+        }
     }
 
-    public void Cancel(string id)
+    // Fetch orders for a specific logged-in user
+    public async Task LoadUserOrdersAsync(int userId)
+    {
+        try
+        {
+            var apiOrders = await _http.GetFromJsonAsync<List<ApiOrderResponse>>($"api/orders/user/{userId}");
+            if (apiOrders is null) return;
+
+            _orders.Clear();
+            foreach (var o in apiOrders)
+            {
+                _orders.Add(MapFromApi(o));
+            }
+            OnChange?.Invoke();
+        }
+        catch
+        {
+            // Keep existing cached list if offline
+        }
+    }
+
+    // Save a new order to SQL Server via POST /api/orders
+    public async Task<(bool Success, Order? SavedOrder, string ErrorMessage)> PlaceAsync(Order order)
+    {
+        var payload = new
+        {
+            UserId = order.UserId,
+            CustomerName = order.CustomerName,
+            CustomerEmail = order.Email,
+            CustomerPhone = order.Phone,
+            DeliveryMethod = order.DeliveryMethod,
+            DeliveryAddress = string.IsNullOrWhiteSpace(order.Address) ? null : order.Address,
+            Municipality = string.IsNullOrWhiteSpace(order.Municipality) ? null : order.Municipality,
+            DeliveryNotes = string.IsNullOrWhiteSpace(order.Notes) ? null : order.Notes,
+            PaymentMethod = order.PaymentMethod,
+            Subtotal = order.Subtotal,
+            DeliveryFee = order.DeliveryFee,
+            TotalAmount = order.Total,
+            Items = order.Lines.Select(l => new
+            {
+                ProductId = l.ProductId,
+                ProductName = l.Name,
+                UnitPrice = l.Price,
+                Unit = l.Unit,
+                Quantity = l.Quantity
+            }).ToList()
+        };
+
+        try
+        {
+            var response = await _http.PostAsJsonAsync("api/orders", payload);
+            if (!response.IsSuccessStatusCode)
+            {
+                var err = await response.Content.ReadAsStringAsync();
+                return (false, null, err.Trim('"'));
+            }
+
+            var created = await response.Content.ReadFromJsonAsync<OrderCreatedResult>();
+            order.DbId = created?.OrderId ?? 0;
+            order.Id = $"FT-{DateTime.Now:yyMMdd}-{order.DbId:000}";
+            order.CreatedAt = DateTime.Now;
+            order.Status = OrderStatus.Pending;
+
+            _orders.Add(order);
+            OnChange?.Invoke();
+
+            return (true, order, "");
+        }
+        catch (Exception ex)
+        {
+            return (false, null, $"Could not connect to server: {ex.Message}");
+        }
+    }
+
+    public async Task CancelAsync(string id)
     {
         var order = Get(id);
         if (order is { Status: OrderStatus.Pending })
         {
-            order.Status = OrderStatus.Cancelled;
-            OnChange?.Invoke();
+            var response = await _http.PutAsJsonAsync($"api/orders/{order.DbId}/status", new { Status = "Cancelled" });
+            if (response.IsSuccessStatusCode)
+            {
+                order.Status = OrderStatus.Cancelled;
+                OnChange?.Invoke();
+            }
         }
     }
 
-    /// <summary>Prototype helper: moves an order to its next status.</summary>
-    public void Advance(string id)
+    public async Task AdvanceAsync(string id)
     {
         var order = Get(id);
         if (order is not null &&
             order.Status != OrderStatus.Delivered &&
             order.Status != OrderStatus.Cancelled)
         {
-            order.Status++;
-            OnChange?.Invoke();
+            var nextStatus = order.Status + 1;
+            string dbStatus = nextStatus switch
+            {
+                OrderStatus.Preparing => "Confirmed",
+                OrderStatus.OutForDelivery => "Out for Delivery",
+                OrderStatus.Delivered => "Completed",
+                _ => "Pending"
+            };
+
+            var response = await _http.PutAsJsonAsync($"api/orders/{order.DbId}/status", new { Status = dbStatus });
+            if (response.IsSuccessStatusCode)
+            {
+                order.Status = nextStatus;
+                OnChange?.Invoke();
+            }
         }
+    }
+
+    private static Order MapFromApi(ApiOrderResponse o)
+    {
+        return new Order
+        {
+            DbId = o.Id,
+            Id = $"FT-{o.CreatedAt:yyMMdd}-{o.Id:000}",
+            UserId = o.UserId,
+            CustomerName = o.CustomerName ?? "",
+            Email = o.CustomerEmail ?? "",
+            Phone = o.CustomerPhone ?? "",
+            DeliveryMethod = o.DeliveryMethod ?? "",
+            Address = o.DeliveryAddress ?? "",
+            Municipality = o.Municipality ?? "",
+            PaymentMethod = o.PaymentMethod ?? "",
+            Subtotal = o.Subtotal,
+            DeliveryFee = o.DeliveryFee,
+            Total = o.TotalAmount,
+            CreatedAt = o.CreatedAt.ToLocalTime(),
+            Status = o.OrderStatus switch
+            {
+                "Confirmed" => OrderStatus.Preparing,
+                "Out for Delivery" => OrderStatus.OutForDelivery,
+                "Completed" => OrderStatus.Delivered,
+                "Cancelled" => OrderStatus.Cancelled,
+                _ => OrderStatus.Pending
+            },
+            Lines = o.Items?.Select(i => new OrderLine
+            {
+                ProductId = i.ProductId,
+                Name = i.ProductName,
+                Price = i.UnitPrice,
+                Unit = i.Unit,
+                Quantity = i.Quantity
+            }).ToList() ?? new()
+        };
+    }
+
+    private class OrderCreatedResult
+    {
+        public int OrderId { get; set; }
+    }
+
+    private class ApiOrderResponse
+    {
+        public int Id { get; set; }
+        public int UserId { get; set; }
+        public string? CustomerName { get; set; }
+        public string? CustomerEmail { get; set; }
+        public string? CustomerPhone { get; set; }
+        public string? DeliveryMethod { get; set; }
+        public string? DeliveryAddress { get; set; }
+        public string? Municipality { get; set; }
+        public string? PaymentMethod { get; set; }
+        public decimal Subtotal { get; set; }
+        public decimal DeliveryFee { get; set; }
+        public decimal TotalAmount { get; set; }
+        public string? OrderStatus { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public List<ApiOrderItemResponse>? Items { get; set; }
+    }
+
+    private class ApiOrderItemResponse
+    {
+        public int ProductId { get; set; }
+        public string ProductName { get; set; } = "";
+        public decimal UnitPrice { get; set; }
+        public string Unit { get; set; } = "";
+        public int Quantity { get; set; }
     }
 }

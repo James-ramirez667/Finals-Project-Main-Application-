@@ -241,12 +241,12 @@
 
     private void Cancel()
     {
-        Orders.Cancel(OrderId);
+        Orders.CancelAsync(OrderId);
     }
 
     private void Advance()
     {
-        Orders.Advance(OrderId);
+        Orders.AdvanceAsync(OrderId);
     }
 
     public void Dispose()
