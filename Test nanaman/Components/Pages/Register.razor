@@ -1,5 +1,7 @@
 ﻿@page "/register"
 @layout Fairtax.Components.Layout.AuthLayout
+@inject Fairtax.Services.AuthService Auth
+@inject NavigationManager Navigation
 
 <PageTitle>Create Account | Fairtax Farmers Mart</PageTitle>
 
@@ -50,21 +52,19 @@
                         </div>
                     </div>
 
-                    <div class="account-type-options">
-                        <label class="account-type-option">
-                            <InputRadioGroup @bind-Value="registration.AccountType">
+                    <InputRadioGroup @bind-Value="registration.AccountType">
+                        <div class="account-type-options">
+                            <label class="account-type-option">
                                 <InputRadio Value="@("Consumer")" />
-                            </InputRadioGroup>
-                            <span>🛍️ Consumer</span>
-                        </label>
+                                <span>🛍️ Consumer</span>
+                            </label>
 
-                        <label class="account-type-option">
-                            <InputRadioGroup @bind-Value="registration.AccountType">
+                            <label class="account-type-option">
                                 <InputRadio Value="@("Farmer / Producer")" />
-                            </InputRadioGroup>
-                            <span>🌱 Farmer / Producer</span>
-                        </label>
-                    </div>
+                                <span>🌱 Farmer / Producer</span>
+                            </label>
+                        </div>
+                    </InputRadioGroup>
 
                     <div class="auth-two-columns">
                         <div class="auth-field">
@@ -119,8 +119,6 @@
                         <ValidationMessage For="@(() => registration.ConfirmPassword)" />
                     </div>
 
-                   
-
                     <label class="terms-option">
                         <InputCheckbox @bind-Value="registration.AcceptTerms" />
                         <span>
@@ -133,8 +131,8 @@
                         <div class="auth-alert">@message</div>
                     }
 
-                    <button type="submit" class="auth-submit">
-                        Create Account <span>↗</span>
+                    <button type="submit" class="auth-submit" disabled="@isSubmitting">
+                        @(isSubmitting ? "Creating Account..." : "Create Account") <span>↗</span>
                     </button>
                 </EditForm>
 
@@ -154,6 +152,7 @@
 @code {
     private RegistrationModel registration = new();
     private bool showPassword;
+    private bool isSubmitting;
     private string message = "";
 
     private void TogglePassword()
@@ -161,8 +160,10 @@
         showPassword = !showPassword;
     }
 
-    private void CreateAccount()
+    private async Task CreateAccount()
     {
+        message = "";
+
         if (registration.Password != registration.ConfirmPassword)
         {
             message = "Your passwords do not match.";
@@ -175,7 +176,32 @@
             return;
         }
 
-        message = "Your details are valid. Account creation is not connected yet.";
+        isSubmitting = true;
+
+        var apiModel = new Fairtax.Services.RegisterModel
+        {
+            Role = registration.AccountType,
+            FirstName = registration.FirstName,
+            LastName = registration.LastName,
+            Email = registration.Email,
+            MobileNumber = registration.Phone,
+            Password = registration.Password,
+            ConfirmPassword = registration.ConfirmPassword,
+            AgreedToTerms = registration.AcceptTerms
+        };
+
+        var result = await Auth.RegisterAsync(apiModel);
+
+        isSubmitting = false;
+
+        if (result.Success)
+        {
+            Navigation.NavigateTo("/login");
+        }
+        else
+        {
+            message = result.ErrorMessage;
+        }
     }
 
     public class RegistrationModel

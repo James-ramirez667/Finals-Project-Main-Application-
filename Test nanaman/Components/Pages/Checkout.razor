@@ -2,6 +2,9 @@
 @using Fairtax.Services
 @implements IDisposable
 @inject CartService Cart
+@inject AuthService Auth
+@inject NavigationManager Navigation
+@inject OrderService Orders
 
 <PageTitle>Checkout | Fairtax Farmers Mart</PageTitle>
 
@@ -260,8 +263,6 @@
                             </div>
                         }
 
-                        <div class="checkout-summary-divider"></div>
-
                         <div class="checkout-total-row">
                             <span>Subtotal</span>
                             <strong>₱@Subtotal.ToString("N2")</strong>
@@ -271,8 +272,6 @@
                             <span>Delivery Fee</span>
                             <strong>@DeliveryFeeLabel</strong>
                         </div>
-
-                        <div class="checkout-summary-divider"></div>
 
                         <div class="checkout-grand-total">
                             <span>Total</span>
@@ -329,7 +328,6 @@
     private string errorMessage = "";
     private string orderMessage = "";
 
-    // Sample delivery rates per municipality (pesos). Adjust to your real rates.
     private readonly Dictionary<string, decimal> DeliveryRates = new()
     {
         ["Altavas"] = 80m,
@@ -373,6 +371,19 @@
 
     protected override void OnInitialized()
     {
+        if (!Auth.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/login?returnUrl=/checkout", replace: true);
+            return;
+        }
+
+        if (Auth.CurrentUser is not null)
+        {
+            fullName = $"{Auth.CurrentUser.FirstName} {Auth.CurrentUser.LastName}".Trim();
+            email = Auth.CurrentUser.Email;
+            phone = Auth.CurrentUser.MobileNumber;
+        }
+
         Cart.OnChange += HandleCartChanged;
     }
 
@@ -380,10 +391,18 @@
     {
         InvokeAsync(StateHasChanged);
     }
+    
+    private bool isSubmitting = false;
 
-    private void PlaceOrder()
+    private async Task PlaceOrder()
     {
         errorMessage = "";
+
+        if (Auth.CurrentUser is null)
+        {
+            Navigation.NavigateTo("/login?returnUrl=/checkout");
+            return;
+        }
 
         if (Cart.Items.Count == 0)
         {
@@ -409,14 +428,48 @@
             return;
         }
 
-        var total = Total;
+        isSubmitting = true;
 
-        orderMessage =
-            $"Your checkout demonstration for ₱{total:N2} ({deliveryMethod}, {paymentMethod}) " +
-            "has been completed. No actual payment or order has been submitted.";
+        var newOrder = new Order
+        {
+            UserId = Auth.CurrentUser.UserId,
+            CustomerName = fullName,
+            Email = email,
+            Phone = phone,
+            Address = needsAddress ? address : "",
+            Municipality = needsAddress ? municipality : "",
+            Notes = deliveryNotes,
+            DeliveryMethod = deliveryMethod,
+            PaymentMethod = paymentMethod,
+            Subtotal = Subtotal,
+            DeliveryFee = DeliveryFee,
+            Total = Total,
+            Lines = Cart.Items.Select(item => new OrderLine
+            {
+                ProductId = item.Id,
+                Name = item.Name,
+                Emoji = item.Emoji,
+                Price = item.Price,
+                Unit = item.Unit,
+                Quantity = item.Quantity
+            }).ToList()
+        };
 
-        Cart.Clear();
+        var result = await Orders.PlaceAsync(newOrder);
+
+        isSubmitting = false;
+
+        if (result.Success && result.SavedOrder is not null)
+        {
+            orderMessage = $"Order {result.SavedOrder.Id} for ₱{Total:N2} has been saved!";
+            Cart.Clear();
+        }
+        else
+        {
+            errorMessage = result.ErrorMessage;
+        }
     }
+
 
     public void Dispose()
     {

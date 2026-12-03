@@ -19,13 +19,27 @@ public static class MauiProgram
         builder.Services.AddMauiBlazorWebView();
 
         builder.Services.AddSingleton<Fairtax.Services.CartService>();
-        builder.Services.AddSingleton<Fairtax.Services.ProductService>();
+        builder.Services.AddScoped<Fairtax.Services.ProductService>();
         builder.Services.AddSingleton<Fairtax.Services.OrderService>();
+        builder.Services.AddSingleton<Fairtax.Services.AuthService>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
         builder.Logging.AddDebug();
 #endif
+
+        string baseUrl = DeviceInfo.Platform == DevicePlatform.Android
+        ? "https://10.0.2"
+        : "https://localhost:7136/";
+
+        builder.Services.AddHttpClient("FarmApi", client =>
+        {
+            client.BaseAddress = new Uri(baseUrl);
+        })
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true
+        });
 
         return builder.Build();
     }

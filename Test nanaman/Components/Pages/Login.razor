@@ -1,5 +1,7 @@
 ﻿@page "/login"
 @layout Fairtax.Components.Layout.AuthLayout
+@inject Fairtax.Services.AuthService Auth
+@inject NavigationManager Navigation
 
 <PageTitle>Sign In | Fairtax Farmers Mart</PageTitle>
 
@@ -83,8 +85,8 @@
                         <div class="auth-alert">@message</div>
                     }
 
-                    <button type="submit" class="auth-submit">
-                        Sign In <span>↗</span>
+                    <button type="submit" class="auth-submit" disabled="@isSubmitting">
+                        @(isSubmitting ? "Signing In..." : "Sign In") <span>↗</span>
                     </button>
                 </EditForm>
 
@@ -106,8 +108,13 @@
 </div>
 
 @code {
+
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
     private LoginModel login = new();
     private bool showPassword;
+    private bool isSubmitting;
     private string message = "";
 
     private void TogglePassword()
@@ -115,9 +122,33 @@
         showPassword = !showPassword;
     }
 
-    private void SignIn()
+    private async Task SignIn()
     {
-        message = "Sign-in is currently a prototype. Authentication is not connected yet.";
+        message = "";
+        isSubmitting = true;
+
+        var apiModel = new Fairtax.Services.LoginModel
+        {
+            Email = login.Email,
+            Password = login.Password
+        };
+
+        var result = await Auth.LoginAsync(apiModel);
+
+        isSubmitting = false;
+
+        if (result.Success)
+        {
+            var destination = !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/")
+        ? ReturnUrl
+        : "/marketplace";
+
+            Navigation.NavigateTo(destination);
+        }
+        else
+        {
+            message = result.ErrorMessage;
+        }
     }
 
     private void ShowForgotMessage()
