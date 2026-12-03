@@ -5,6 +5,8 @@
 @inject AuthService Auth
 @inject NavigationManager Navigation
 @inject OrderService Orders
+@inject ReceiptPdfService ReceiptPdf
+@inject IJSRuntime JS
 
 <PageTitle>Checkout | Fairtax Farmers Mart</PageTitle>
 
@@ -38,6 +40,13 @@
                 <span>✿</span>
                 <h2>Thank you for your order!</h2>
                 <p>@orderMessage</p>
+                <button type="button" class="checkout-primary-btn" @onclick="DownloadReceipt" disabled="@isDownloadingReceipt">
+                    @(isDownloadingReceipt ? "Preparing receipt..." : "Download PDF Receipt")
+                </button>
+                @if (!string.IsNullOrWhiteSpace(receiptDownloadMessage))
+                {
+                    <p class="checkout-error">@receiptDownloadMessage</p>
+                }
                 <a href="/marketplace" class="checkout-primary-btn">
                     Continue Shopping ↗
                 </a>
@@ -279,8 +288,9 @@
                         </div>
 
                         <button class="checkout-primary-btn checkout-place-order"
-                                @onclick="PlaceOrder">
-                            Place Order <span>↗</span>
+                                @onclick="PlaceOrder"
+                                disabled="@isSubmitting">
+                            @(isSubmitting ? "Placing Order..." : "Place Order") <span>↗</span>
                         </button>
 
                         @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -327,6 +337,10 @@
 
     private string errorMessage = "";
     private string orderMessage = "";
+    private string receiptDownloadMessage = "";
+    private Order? completedOrder;
+    private bool isSubmitting;
+    private bool isDownloadingReceipt;
 
     private readonly Dictionary<string, decimal> DeliveryRates = new()
     {
@@ -392,8 +406,6 @@
         InvokeAsync(StateHasChanged);
     }
     
-    private bool isSubmitting = false;
-
     private async Task PlaceOrder()
     {
         errorMessage = "";
@@ -436,8 +448,8 @@
             CustomerName = fullName,
             Email = email,
             Phone = phone,
-            Address = needsAddress ? address : "",
-            Municipality = needsAddress ? municipality : "",
+            Address = address.Trim(),
+            Municipality = municipality,
             Notes = deliveryNotes,
             DeliveryMethod = deliveryMethod,
             PaymentMethod = paymentMethod,
@@ -461,8 +473,10 @@
 
         if (result.Success && result.SavedOrder is not null)
         {
-            orderMessage = $"Order {result.SavedOrder.Id} for ₱{Total:N2} has been saved!";
+            completedOrder = result.SavedOrder;
+            orderMessage = $"Order {completedOrder.Id} for ₱{completedOrder.Total:N2} has been saved!";
             Cart.Clear();
+            await DownloadReceipt();
         }
         else
         {
@@ -470,6 +484,36 @@
         }
     }
 
+    private async Task DownloadReceipt()
+    {
+        if (completedOrder is null)
+        {
+            receiptDownloadMessage = "The order receipt is not available.";
+            return;
+        }
+
+        isDownloadingReceipt = true;
+        receiptDownloadMessage = "";
+
+        try
+        {
+            var pdf = ReceiptPdf.Generate(completedOrder);
+            var safeOrderId = string.Concat(completedOrder.Id.Where(character =>
+                char.IsLetterOrDigit(character) || character == '-'));
+            await JS.InvokeVoidAsync(
+                "fairtaxReceipt.downloadPdf",
+                Convert.ToBase64String(pdf),
+                $"Fairtax-Receipt-{safeOrderId}.pdf");
+        }
+        catch (JSException)
+        {
+            receiptDownloadMessage = "Your order was saved, but the PDF could not be downloaded. Use the button to try again.";
+        }
+        finally
+        {
+            isDownloadingReceipt = false;
+        }
+    }
 
     public void Dispose()
     {

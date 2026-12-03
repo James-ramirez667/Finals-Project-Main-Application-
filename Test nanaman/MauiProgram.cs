@@ -22,6 +22,7 @@ public static class MauiProgram
         builder.Services.AddScoped<Fairtax.Services.ProductService>();
         builder.Services.AddSingleton<Fairtax.Services.OrderService>();
         builder.Services.AddSingleton<Fairtax.Services.AuthService>();
+        builder.Services.AddSingleton<Fairtax.Services.ReceiptPdfService>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();

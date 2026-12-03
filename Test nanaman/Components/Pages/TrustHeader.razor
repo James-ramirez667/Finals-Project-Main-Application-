@@ -1,16 +1,86 @@
+@using Fairtax.Services
+@implements IDisposable
+@inject AuthService Auth
 
-<header class="trust-header">
-    <a class="trust-brand" href="/">
-        <span class="trust-mark">f.</span>
-        <span>fairtax<small>FARMERS MART</small></span>
+@code {
+    private bool menuOpen;
+
+    protected override void OnInitialized()
+    {
+        Auth.OnAuthStateChanged += HandleAuthChanged;
+    }
+
+    private void HandleAuthChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ToggleMenu() => menuOpen = !menuOpen;
+
+    private void CloseMenu() => menuOpen = false;
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
+    }
+}
+
+<header class="site-header">
+    <a href="/" class="logo" @onclick="CloseMenu">
+        <span class="logo-mark">f.</span>
+        <span>fairtax <small>FARMERS MART</small></span>
     </a>
 
-    <nav aria-label="Main navigation">
-        <a href="/">Home</a>
-        <a href="/about">About</a>
-        <a href="/how-it-works">How it works</a>
+    <nav class="desktop-nav">
+        <a href="/#home">Home</a>
+        <a href="/#story">Our Story</a>
         <a href="/marketplace">Marketplace</a>
+        <a href="/#how">How It Works</a>
     </nav>
 
-    <a class="trust-header-cta" href="/marketplace">Explore market ↗</a>
+    <div class="header-actions">
+        @if (!Auth.IsLoggedIn)
+        {
+            <a href="/login" class="nav-login">Sign In</a>
+        }
+        <HeaderAccountButton />
+        <a href="/register" class="header-cta">Join the community ↗</a>
+    </div>
+
+    <button type="button"
+            class="menu-toggle @(menuOpen ? "active" : "")"
+            @onclick="ToggleMenu"
+            aria-label="Toggle navigation"
+            aria-expanded="@menuOpen">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
 </header>
+
+<nav class="mobile-nav @(menuOpen ? "active" : "")"
+     aria-hidden="@(!menuOpen)">
+    <button type="button"
+            class="menu-toggle drawer-toggle @(menuOpen ? "active" : "")"
+            @onclick="ToggleMenu"
+            aria-label="Toggle navigation"
+            aria-expanded="@menuOpen">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+
+    <a href="/#home" @onclick="CloseMenu">Home</a>
+    <a href="/#story" @onclick="CloseMenu">Our Story</a>
+    <a href="/marketplace" @onclick="CloseMenu">Marketplace</a>
+    <a href="/#how" @onclick="CloseMenu">How It Works</a>
+    @if (Auth.IsLoggedIn)
+    {
+        <a href="@(Auth.IsFarmerOrProducer ? "/seller/account" : "/account")" @onclick="CloseMenu">My Account</a>
+    }
+    else
+    {
+        <a href="/login" @onclick="CloseMenu">Sign In</a>
+    }
+    <a href="/register" @onclick="CloseMenu">Join the community ↗</a>
+</nav>

@@ -1,6 +1,5 @@
 ﻿@page "/order/{OrderId}"
 @using Fairtax.Services
-@using Test_nanaman.Components.Layout
 @implements IDisposable
 @inject OrderService Orders
 
@@ -234,19 +233,19 @@
         order = Orders.Get(OrderId);
     }
 
-    private void HandleChanged()
+    private async void HandleChanged()
     {
-        InvokeAsync(StateHasChanged);
+        await InvokeAsync(StateHasChanged);
     }
 
-    private void Cancel()
+    private async Task Cancel()
     {
-        Orders.CancelAsync(OrderId);
+        await Orders.CancelAsync(OrderId);
     }
 
-    private void Advance()
+    private async Task Advance()
     {
-        Orders.AdvanceAsync(OrderId);
+        await Orders.AdvanceAsync(OrderId);
     }
 
     public void Dispose()

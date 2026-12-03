@@ -1819,6 +1819,55 @@ a {
         color: var(--rust);
     }
 
+.header-account-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border: 1px solid var(--olive);
+    border-radius: 50%;
+    color: var(--olive);
+    background: transparent;
+    transition: background .2s, color .2s;
+}
+
+.header-account-button:hover,
+.header-account-button:focus-visible {
+    color: #fff;
+    background: var(--olive);
+}
+
+.header-account-button svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.seller-portal-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    border: 1px solid var(--olive);
+    border-radius: 24px;
+    color: var(--olive);
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+    transition: background .2s, color .2s;
+}
+
+.seller-portal-button:hover {
+    background: var(--olive);
+    color: #fff;
+}
+
 @media (max-width: 850px) {
     .header-actions {
         gap: 12px;
@@ -6006,6 +6055,10 @@ html, body {
         color: inherit;
     }
 
+.trust-page .header-cta {
+    color: #fff;
+}
+
 .trust-header {
     min-height: 82px;
     padding: 14px clamp(20px, 6vw, 88px);
@@ -6015,6 +6068,9 @@ html, body {
     gap: 24px;
     border-bottom: 1px solid var(--ft-line);
     background: var(--ft-cream);
+    position: sticky;
+    top: 0;
+    z-index: 40;
 }
 
 .trust-brand {
@@ -7036,5 +7092,253 @@ html, body {
             padding-top: 12px;
             font-size: 10.5px;
         }
+    }
+
+.account-main {
+    max-width: 900px;
+}
+
+.account-card,
+.account-receipt-card {
+    padding: 28px;
+    border: 1px solid #39452b1c;
+    border-radius: 18px;
+    background: #fffdf7;
+}
+
+.account-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 18px 20px;
+    align-items: center;
+}
+
+.account-avatar {
+    width: 68px;
+    height: 68px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--yellow);
+    color: var(--olive);
+    font-family: 'Playfair Display', serif;
+    font-size: 25px;
+}
+
+.account-card-heading h2,
+.account-receipt-top h2 {
+    margin: 7px 0 4px;
+    color: var(--olive);
+    font-family: 'Playfair Display', serif;
+    font-size: 25px;
+    font-weight: 500;
+}
+
+.account-card-heading p,
+.account-receipt-top p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.account-details {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding-top: 18px;
+    border-top: 1px solid #ded6c1;
+}
+
+.account-details div span,
+.account-details div strong,
+.account-receipt-facts div span,
+.account-receipt-facts div strong {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.account-details div span,
+.account-receipt-facts div span {
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.account-details div strong,
+.account-receipt-facts div strong {
+    color: var(--ink);
+    font-size: 13px;
+}
+
+.account-note {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.account-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.account-action-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 98px;
+    padding: 18px;
+    border: 1px solid #39452b1c;
+    border-radius: 14px;
+    background: #fffdf7;
+    text-decoration: none;
+    transition: transform .2s, border-color .2s;
+}
+
+.account-action-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--olive);
+}
+
+.account-action-card > span {
+    font-size: 25px;
+}
+
+.account-action-card div {
+    flex: 1;
+}
+
+.account-action-card strong,
+.account-action-card small {
+    display: block;
+}
+
+.account-action-card strong {
+    color: var(--olive);
+    font-size: 14px;
+}
+
+.account-action-card small {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.account-action-card > b {
+    color: var(--rust);
+}
+
+.account-signout-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+
+.account-receipts-list {
+    display: grid;
+    gap: 18px;
+}
+
+.account-receipt-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #ded6c1;
+}
+
+.account-receipt-top h2 {
+    font-size: 23px;
+}
+
+.account-receipt-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    padding: 18px 0;
+}
+
+.account-receipt-items {
+    display: grid;
+    gap: 9px;
+    margin: 0;
+    padding: 16px 0;
+    border-top: 1px solid #ded6c1;
+    border-bottom: 1px solid #ded6c1;
+    list-style: none;
+}
+
+.account-receipt-items li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.account-receipt-items li span {
+    overflow-wrap: anywhere;
+}
+
+.account-receipt-items li strong {
+    white-space: nowrap;
+}
+
+.account-receipt-address {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.account-receipt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.account-error {
+    color: #a34232;
+    font-size: 12px;
+}
+
+@media (max-width: 600px) {
+    .account-card,
+    .account-receipt-card {
+        padding: 20px 16px;
+    }
+
+    .account-avatar {
+        width: 54px;
+        height: 54px;
+        font-size: 21px;
+    }
+
+    .account-card-heading h2 {
+        font-size: 21px;
+    }
+
+    .account-details,
+    .account-actions-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .account-receipt-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .account-receipt-actions {
+        flex-direction: column;
+    }
+
+    .account-receipt-actions .buyer-btn {
+        width: 100%;
     }
 }

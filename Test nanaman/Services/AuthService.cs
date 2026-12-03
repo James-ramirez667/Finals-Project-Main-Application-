@@ -42,6 +42,9 @@ public class AuthService
     }
 
     public bool IsLoggedIn => CurrentUser is not null;
+    public bool IsFarmerOrProducer =>
+        CurrentUser?.Role?.Contains("Farmer", StringComparison.OrdinalIgnoreCase) == true ||
+        CurrentUser?.Role?.Contains("Producer", StringComparison.OrdinalIgnoreCase) == true;
 
     public async Task<(bool Success, string ErrorMessage)> RegisterAsync(RegisterModel model)
     {
