@@ -14,10 +14,21 @@
         <a href="/">Home</a>
         <a href="/marketplace" class="@(Active == "marketplace" ? "active" : null)">Marketplace</a>
         <a href="/orders" class="@(Active == "orders" ? "active" : null)">My Orders</a>
+        @if (Auth.IsLoggedIn)
+        {
+            <a href="/account" class="@(Active == "account" ? "active" : null)">My Account</a>
+        }
     </nav>
 
     <div class="header-actions">
-        <a href="/login" class="nav-login">Sign In</a>
+        @if (Auth.IsLoggedIn)
+        {
+            <a href="/account" class="nav-login">My Account</a>
+        }
+        else
+        {
+            <a href="/login" class="nav-login">Sign In</a>
+        }
         @if (Auth.IsFarmerOrProducer)
         {
             <a href="/seller/dashboard" class="seller-portal-button">🌱 Seller Portal</a>

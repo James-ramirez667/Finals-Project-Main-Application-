@@ -1,0 +1,71 @@
+@page "/seller/account"
+@layout Test_nanaman.Components.Layout.SellerLayout
+@inject Fairtax.Services.AuthService Auth
+@inject Fairtax.Services.OrderService Orders
+@inject NavigationManager Navigation
+
+<PageTitle>Seller Account | Fairtax</PageTitle>
+
+<div class="seller-account-page">
+    <header class="dashboard-header">
+        <div>
+            <span class="page-kicker">SELLER PROFILE</span>
+            <h1>My seller account.</h1>
+            <p>Your Farmer / Producer profile and portal shortcuts.</p>
+        </div>
+    </header>
+
+    <section class="dashboard-panel seller-profile-card">
+        <div class="seller-profile-heading">
+            <div class="seller-avatar seller-profile-avatar">@GetInitials()</div>
+            <div>
+                <span class="page-kicker">FARMER / PRODUCER</span>
+                <h2>@Auth.CurrentUser?.FirstName @Auth.CurrentUser?.LastName</h2>
+                <p>Seller account</p>
+            </div>
+        </div>
+
+        <div class="seller-profile-details">
+            <div><span>Email address</span><strong>@Auth.CurrentUser?.Email</strong></div>
+            <div><span>Mobile number</span><strong>@(string.IsNullOrWhiteSpace(Auth.CurrentUser?.MobileNumber) ? "Not provided" : Auth.CurrentUser.MobileNumber)</strong></div>
+            <div><span>Account type</span><strong>@Auth.CurrentUser?.Role</strong></div>
+            <div><span>Orders received</span><strong>@(isLoadingOrders ? "Loading..." : orderLoadError is null ? Orders.All.Count.ToString() : "Unavailable")</strong></div>
+        </div>
+
+        <p class="seller-profile-note">Profile editing and password changes are not available yet. Contact Fairtax support if your account details need updating.</p>
+        @if (!string.IsNullOrWhiteSpace(orderLoadError))
+        {
+            <p class="seller-orders-message">@orderLoadError</p>
+        }
+    </section>
+
+    <div class="seller-profile-actions">
+        <a class="seller-receipt-button" href="/seller/dashboard">Open Seller Dashboard</a>
+        <a class="buyer-switch" href="/account">Buyer Account</a>
+        <button type="button" class="seller-signout-button" @onclick="SignOut">Sign Out</button>
+    </div>
+</div>
+
+@code {
+    private bool isLoadingOrders = true;
+    private string? orderLoadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        orderLoadError = await Orders.LoadAllOrdersAsync();
+        isLoadingOrders = false;
+    }
+
+    private string GetInitials()
+    {
+        var first = Auth.CurrentUser?.FirstName.FirstOrDefault() ?? ' ';
+        var last = Auth.CurrentUser?.LastName.FirstOrDefault() ?? ' ';
+        return $"{first}{last}".Trim().ToUpperInvariant();
+    }
+
+    private void SignOut()
+    {
+        Auth.Logout();
+        Navigation.NavigateTo("/");
+    }
+}

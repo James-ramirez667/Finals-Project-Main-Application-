@@ -3,6 +3,8 @@
 @using Test_nanaman.Components.Layout
 @implements IDisposable
 @inject OrderService Orders
+@inject AuthService Auth
+@inject NavigationManager Navigation
 
 <PageTitle>My Orders | Fairtax Farmers Mart</PageTitle>
 
@@ -18,7 +20,20 @@
             <p>Track what you've ordered from local farmers and producers.</p>
         </div>
 
-        @if (Orders.All.Count == 0)
+        @if (isLoading)
+        {
+            <div class="buyer-empty"><span>🧺</span><h2>Loading your orders</h2><p>Please wait while we retrieve your order history.</p></div>
+        }
+        else if (!string.IsNullOrWhiteSpace(loadError) && UserOrders.Count == 0)
+        {
+            <div class="buyer-empty">
+                <span>⚠️</span>
+                <h2>Couldn't load your orders</h2>
+                <p>@loadError</p>
+                <button type="button" class="buyer-btn" @onclick="LoadOrders">Try again</button>
+            </div>
+        }
+        else if (UserOrders.Count == 0)
         {
             <div class="buyer-empty">
                 <span>🧺</span>
@@ -29,6 +44,11 @@
         }
         else
         {
+            @if (!string.IsNullOrWhiteSpace(loadError))
+            {
+                <p class="account-error">@loadError Showing orders already available in this session.</p>
+            }
+
             <div class="orders-filter">
                 <button class="category-chip @(filter == "all" ? "selected" : "")" @onclick='() => filter = "all"'>All</button>
                 <button class="category-chip @(filter == "active" ? "selected" : "")" @onclick='() => filter = "active"'>Active</button>
@@ -87,10 +107,34 @@
 
 @code {
     private string filter = "all";
+    private bool isLoading = true;
+    private string? loadError;
+
+    private IReadOnlyList<Order> UserOrders =>
+        Auth.CurrentUser is null ? Array.Empty<Order>() : Orders.ForUser(Auth.CurrentUser.UserId);
 
     protected override void OnInitialized()
     {
         Orders.OnChange += HandleChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOrders();
+    }
+
+    private async Task LoadOrders()
+    {
+        if (Auth.CurrentUser is null)
+        {
+            Navigation.NavigateTo("/login?returnUrl=/orders", replace: true);
+            isLoading = false;
+            return;
+        }
+
+        isLoading = true;
+        loadError = await Orders.LoadUserOrdersAsync(Auth.CurrentUser.UserId);
+        isLoading = false;
     }
 
     private void HandleChanged()
@@ -102,9 +146,9 @@
     {
         return filter switch
         {
-            "active" => Orders.All.Where(o => o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled)),
-            "done" => Orders.All.Where(o => o.Status is OrderStatus.Delivered or OrderStatus.Cancelled),
-            _ => Orders.All
+            "active" => UserOrders.Where(o => o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled)),
+            "done" => UserOrders.Where(o => o.Status is OrderStatus.Delivered or OrderStatus.Cancelled),
+            _ => UserOrders
         };
     }
 

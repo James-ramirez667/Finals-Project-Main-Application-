@@ -50,8 +50,12 @@ else
 
         <nav class="seller-navigation">
 
-            <NavLink href="/seller" Match="NavLinkMatch.Prefix" @onclick="CloseMenu">
+            <NavLink href="/seller/dashboard" Match="NavLinkMatch.All" @onclick="CloseMenu">
                 <span>▦</span> Dashboard
+            </NavLink>
+
+            <NavLink href="/seller/account" @onclick="CloseMenu">
+                <span>♙</span> My Account
             </NavLink>
 
         </nav>
@@ -70,8 +74,10 @@ else
             <div class="seller-account">
                 <div class="seller-avatar">F</div>
                 <div>
-                    <strong>@Auth.CurrentUser?.FirstName @Auth.CurrentUser?.LastName</strong>
-                    <small>Farmer / Producer</small>
+                    <a class="seller-account-link" href="/seller/account">
+                        <strong>@Auth.CurrentUser?.FirstName @Auth.CurrentUser?.LastName</strong>
+                        <small>Farmer / Producer · My Account</small>
+                    </a>
                 </div>
             </div>
 

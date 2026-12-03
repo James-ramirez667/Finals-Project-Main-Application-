@@ -25,7 +25,14 @@
         </nav>
 
         <div class="header-actions">
-            <a href="/login" class="nav-login">Sign In</a>
+            @if (Auth.IsLoggedIn)
+            {
+                <a href="/account" class="nav-login">My Account</a>
+            }
+            else
+            {
+                <a href="/login" class="nav-login">Sign In</a>
+            }
             @if (Auth.IsFarmerOrProducer)
             {
                 <a href="/seller/dashboard" class="seller-portal-button">🌱 Seller Portal</a>
