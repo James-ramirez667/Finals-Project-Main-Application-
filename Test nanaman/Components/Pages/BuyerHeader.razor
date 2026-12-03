@@ -21,11 +21,7 @@
     </nav>
 
     <div class="header-actions">
-        @if (Auth.IsLoggedIn)
-        {
-            <a href="/account" class="nav-login">My Account</a>
-        }
-        else
+        @if (!Auth.IsLoggedIn)
         {
             <a href="/login" class="nav-login">Sign In</a>
         }
@@ -33,6 +29,7 @@
         {
             <a href="/seller/dashboard" class="seller-portal-button">🌱 Seller Portal</a>
         }
+        <HeaderAccountButton />
         <button class="market-cart-button" @onclick="GoToCart">
             🛒 Cart
             <span>@Cart.Count</span>

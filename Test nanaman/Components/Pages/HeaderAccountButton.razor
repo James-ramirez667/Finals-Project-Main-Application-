@@ -1,0 +1,33 @@
+@using Fairtax.Services
+@implements IDisposable
+@inject AuthService Auth
+
+@if (Auth.IsLoggedIn)
+{
+    <a class="header-account-button"
+       href="@(Auth.IsFarmerOrProducer ? "/seller/account" : "/account")"
+       aria-label="@(Auth.IsFarmerOrProducer ? "Open seller account" : "Open buyer account")"
+       title="My Account">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20 21a8 8 0 0 0-16 0" />
+            <circle cx="12" cy="8" r="4" />
+        </svg>
+    </a>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Auth.OnAuthStateChanged += HandleAuthChanged;
+    }
+
+    private void HandleAuthChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
+    }
+}

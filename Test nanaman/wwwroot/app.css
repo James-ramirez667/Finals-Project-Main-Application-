@@ -1819,6 +1819,36 @@ a {
         color: var(--rust);
     }
 
+.header-account-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border: 1px solid var(--olive);
+    border-radius: 50%;
+    color: var(--olive);
+    background: transparent;
+    transition: background .2s, color .2s;
+}
+
+.header-account-button:hover,
+.header-account-button:focus-visible {
+    color: #fff;
+    background: var(--olive);
+}
+
+.header-account-button svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
 .seller-portal-button {
     display: inline-flex;
     align-items: center;
