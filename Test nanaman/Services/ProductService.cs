@@ -22,13 +22,12 @@ public class ProductService
 {
     private readonly HttpClient _http;
     private List<Product> _products = new();
+    public string? LoadError { get; private set; }
 
     public ProductService(IHttpClientFactory httpClientFactory)
     {
         _http = httpClientFactory.CreateClient("FarmApi");
     }
-
-    public string? LoadError { get; private set; }
 
     public async Task LoadProductsAsync()
     {
@@ -42,6 +41,44 @@ public class ProductService
         {
             _products = new List<Product>();
             LoadError = $"Could not load products: {ex.Message}";
+        }
+    }
+
+    public async Task AddProductAsync(Product newProduct)
+    {
+        try
+        {
+            LoadError = null;
+            var response = await _http.PostAsJsonAsync("api/products", newProduct);
+            if (!response.IsSuccessStatusCode)
+            {
+                LoadError = await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadProductsAsync();
+        }
+        catch (Exception ex)
+        {
+            LoadError = $"Could not add product: {ex.Message}";
+        }
+    }
+
+    public async Task ArchiveProductAsync(int id)
+    {
+        try
+        {
+            LoadError = null;
+            var response = await _http.DeleteAsync($"api/products/{id}");
+            if (!response.IsSuccessStatusCode)
+            {
+                LoadError = await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadProductsAsync();
+        }
+        catch (Exception ex)
+        {
+            LoadError = $"Could not archive product: {ex.Message}";
         }
     }
 

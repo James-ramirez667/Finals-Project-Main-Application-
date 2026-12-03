@@ -3,10 +3,12 @@
 @layout Test_nanaman.Components.Layout.SellerLayout
 @using Fairtax.Services
 @implements IDisposable
-@inject Fairtax.Services.AuthService Auth
+@inject AuthService Auth
+@inject NavigationManager Navigation
 @inject OrderService Orders
 @inject ReceiptPdfService ReceiptPdf
 @inject IJSRuntime JS
+@inject ProductService Products
 
 <PageTitle>Seller Dashboard | Fairtax</PageTitle>
 
@@ -184,6 +186,7 @@
 </div>
 
 @code {
+
     private bool isLoadingOrders;
     private bool isDownloadingReceipt;
     private string? orderLoadError;
@@ -195,6 +198,7 @@
         Orders.OnChange += HandleOrdersChanged;
         isLoadingOrders = true;
         orderLoadError = await Orders.LoadAllOrdersAsync();
+        await Products.LoadProductsAsync();
         isLoadingOrders = false;
     }
 

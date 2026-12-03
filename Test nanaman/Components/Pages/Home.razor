@@ -1,4 +1,6 @@
 ﻿@page "/"
+@implements IDisposable
+@inject Fairtax.Services.AuthService Auth
 
 <PageTitle>Fairtax Farmers Mart | Aklan</PageTitle>
 
@@ -18,8 +20,24 @@
         </nav>
 
         <div class="header-actions">
-            <a href="/login" class="nav-login">Sign In</a>
-            <a href="/register" class="header-cta">Join the community ↗</a>
+            @if (Auth.IsLoggedIn)
+            {
+                <span class="nav-login">Hi, @Auth.CurrentUser?.FirstName</span>
+
+                @if (Auth.CurrentUser?.Role == "Farmer / Producer")
+                {
+                    <a href="/seller" class="nav-login">🌱 Seller Portal</a>
+                }
+
+                <button type="button" class="nav-login" @onclick="Auth.Logout">
+                    Sign Out
+                </button>
+            }
+            else
+            {
+                <a href="/login" class="nav-login">Sign In</a>
+                <a href="/register" class="header-cta">Join the community ↗</a>
+            }
         </div>
 
         <button type="button"
@@ -35,6 +53,19 @@
 
     <nav class="mobile-nav @(menuOpen ? "active" : "")"
          aria-hidden="@(!menuOpen)">
+        @if (Auth.IsLoggedIn)
+        {
+            @if (Auth.CurrentUser?.Role == "Farmer / Producer")
+            {
+                <a href="/seller" @onclick="CloseMenu">🌱 Seller Portal</a>
+            }
+            <a href="#" @onclick="LogoutAndClose" @onclick:preventDefault="true">Sign Out</a>
+        }
+        else
+        {
+            <a href="/login" @onclick="CloseMenu">Sign In</a>
+            <a href="/register" @onclick="CloseMenu">Join the community ↗</a>
+        }
         <button type="button"
                 class="menu-toggle drawer-toggle @(menuOpen ? "active" : "")"
                 @onclick="ToggleMenu"
@@ -413,6 +444,16 @@
 @code {
     private bool menuOpen = false;
 
+    protected override void OnInitialized()
+    {
+        Auth.OnAuthStateChanged += HandleAuthChanged;
+    }
+
+    private void HandleAuthChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     private void ToggleMenu()
     {
         menuOpen = !menuOpen;
@@ -421,5 +462,16 @@
     private void CloseMenu()
     {
         menuOpen = false;
+    }
+
+    private void LogoutAndClose()
+    {
+        Auth.Logout();
+        CloseMenu();
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
     }
 }
