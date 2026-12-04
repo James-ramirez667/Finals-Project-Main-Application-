@@ -1,8 +1,11 @@
-﻿namespace Fairtax.Services;
+﻿using System.Net.Http.Json;
+
+namespace Main_Application.Services;
 
 public class Product
 {
     public int Id { get; set; }
+    public int SellerUserId { get; set; }
     public string Name { get; set; } = "";
     public string Category { get; set; } = "";
     public decimal Price { get; set; }
@@ -15,37 +18,55 @@ public class Product
     public string Location { get; set; } = "";
     public int Stock { get; set; }
     public bool Featured { get; set; }
+    public string FeaturedRequestStatus { get; set; } = "None";
 }
 
-
-public class ProductService
+public class ProductService : IDisposable
 {
     private readonly HttpClient _http;
     private List<Product> _products = new();
+    private List<Product> _sellerProducts = new();
+    private int? _loadedSellerUserId;
+    private CancellationTokenSource? _refreshCts;
+    public string? LoadError { get; private set; }
+    public event Action? OnChange;
 
     public ProductService(IHttpClientFactory httpClientFactory)
     {
         _http = httpClientFactory.CreateClient("FarmApi");
+        StartAutoRefresh(TimeSpan.FromSeconds(10));
     }
 
-    public string? LoadError { get; private set; }
-
-    public async Task LoadProductsAsync()
+    private void StartAutoRefresh(TimeSpan interval)
     {
-        try
+        _refreshCts = new CancellationTokenSource();
+        var token = _refreshCts.Token;
+
+        _ = Task.Run(async () =>
         {
-            LoadError = null;
-            var result = await _http.GetFromJsonAsync<List<Product>>("api/products");
-            _products = result ?? new List<Product>();
-        }
-        catch (Exception ex)
-        {
-            _products = new List<Product>();
-            LoadError = $"Could not load products: {ex.Message}";
-        }
+            using var timer = new PeriodicTimer(interval);
+            try
+            {
+                while (await timer.WaitForNextTickAsync(token))
+                {
+                    await LoadProductsAsync();
+
+                    if (_loadedSellerUserId is int sellerId)
+                    {
+                        await LoadSellerProductsAsync(sellerId);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // App closes
+            }
+        }, token);
     }
 
     public IReadOnlyList<Product> All => _products;
+
+    public IReadOnlyList<Product> SellerProducts => _sellerProducts;
 
     public Product? Get(int id) => _products.FirstOrDefault(p => p.Id == id);
 
@@ -54,4 +75,108 @@ public class ProductService
             .Where(p => p.Category == product.Category && p.Id != product.Id)
             .OrderByDescending(p => p.Featured)
             .Take(take);
+
+    public async Task LoadProductsAsync()
+    {
+        try
+        {
+            LoadError = null;
+            var result = await _http.GetFromJsonAsync<List<Product>>("api/products");
+            _products = result ?? new List<Product>();
+            OnChange?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            LoadError = $"Could not load products: {ex.Message}";
+            OnChange?.Invoke();
+        }
+    }
+
+    public async Task LoadSellerProductsAsync(int sellerUserId)
+    {
+        if (_loadedSellerUserId != sellerUserId)
+        {
+            _sellerProducts = new List<Product>();
+            _loadedSellerUserId = sellerUserId;
+        }
+
+        try
+        {
+            LoadError = null;
+            var result = await _http.GetFromJsonAsync<List<Product>>($"api/products/seller/{sellerUserId}");
+            _sellerProducts = result ?? new List<Product>();
+            OnChange?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            LoadError = $"Could not load your products: {ex.Message}";
+            OnChange?.Invoke();
+        }
+    }
+
+    public async Task AddProductAsync(Product newProduct)
+    {
+        try
+        {
+            LoadError = null;
+            var response = await _http.PostAsJsonAsync("api/products", newProduct);
+            if (!response.IsSuccessStatusCode)
+            {
+                LoadError = await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadSellerProductsAsync(newProduct.SellerUserId);
+            await LoadProductsAsync();
+        }
+        catch (Exception ex)
+        {
+            LoadError = $"Could not add product: {ex.Message}";
+        }
+    }
+
+    public async Task ArchiveProductAsync(int id, int sellerUserId)
+    {
+        try
+        {
+            LoadError = null;
+            var response = await _http.DeleteAsync($"api/products/{id}?sellerUserId={sellerUserId}");
+            if (!response.IsSuccessStatusCode)
+            {
+                LoadError = await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadSellerProductsAsync(sellerUserId);
+            await LoadProductsAsync();
+        }
+        catch (Exception ex)
+        {
+            LoadError = $"Could not archive product: {ex.Message}";
+        }
+    }
+
+    public async Task RequestFeaturedAsync(int id, int sellerUserId)
+    {
+        try
+        {
+            LoadError = null;
+            var response = await _http.PostAsync($"api/products/{id}/request-featured?sellerUserId={sellerUserId}", null);
+            if (!response.IsSuccessStatusCode)
+            {
+                LoadError = await response.Content.ReadAsStringAsync();
+                return;
+            }
+            await LoadSellerProductsAsync(sellerUserId);
+            await LoadProductsAsync();
+        }
+        catch (Exception ex)
+        {
+            LoadError = $"Could not submit featured request: {ex.Message}";
+        }
+    }
+
+    public void Dispose()
+    {
+        _refreshCts?.Cancel();
+        _refreshCts?.Dispose();
+    }
 }

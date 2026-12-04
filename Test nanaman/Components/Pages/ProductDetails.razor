@@ -1,6 +1,6 @@
 ﻿@page "/product/{Id:int}"
-@using Fairtax.Services
-@using Test_nanaman.Components.Layout
+@using Main_Application.Services
+@using Main_Application.Components.Layout
 @inject ProductService Catalog
 @inject CartService Cart
 @inject NavigationManager Navigation
@@ -179,7 +179,7 @@
     {
         if (product is null) return;
 
-        Cart.Add(product.Id, product.Name, product.Emoji, product.Price, product.Unit, quantity);
+        Cart.Add(product.Id, product.Name, product.Emoji, product.Picture, product.Price, product.Unit, quantity);
     }
 
     private void AddToCart()

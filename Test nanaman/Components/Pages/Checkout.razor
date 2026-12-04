@@ -1,10 +1,12 @@
 ﻿@page "/checkout"
-@using Fairtax.Services
+@using Main_Application.Services
 @implements IDisposable
 @inject CartService Cart
 @inject AuthService Auth
 @inject NavigationManager Navigation
 @inject OrderService Orders
+@inject IJSRuntime JS
+@inject ReceiptPdfService ReceiptPdf
 
 <PageTitle>Checkout | Fairtax Farmers Mart</PageTitle>
 
@@ -27,9 +29,17 @@
     <main class="checkout-container">
 
         <div class="checkout-heading">
-            <span class="checkout-kicker">ALMOST THERE</span>
-            <h1>Complete your <em>order.</em></h1>
-            <p>Just a few more details before your local harvest comes home.</p>
+            <span class="checkout-kicker">@(string.IsNullOrWhiteSpace(orderMessage) ? "ALMOST THERE" : "THANK YOU")</span>
+            @if (string.IsNullOrWhiteSpace(orderMessage))
+            {
+                <h1>Complete your <em>order.</em></h1>
+                <p>Just a few more details before your local harvest comes home.</p>
+            }
+            else
+            {
+                <h1>Order <em>completed.</em></h1>
+                <p>Your order has been placed successfully.</p>
+            }
         </div>
 
         @if (!string.IsNullOrWhiteSpace(orderMessage))
@@ -37,10 +47,26 @@
             <div class="checkout-success">
                 <span>✿</span>
                 <h2>Thank you for your order!</h2>
+                @if (receiptDownloaded)
+                {
+                    <p class="checkout-download-confirmation">Your receipt has been downloaded.</p>
+                }
                 <p>@orderMessage</p>
                 <a href="/marketplace" class="checkout-primary-btn">
                     Continue Shopping ↗
                 </a>
+                <div class="checkout-success-actions">
+                    <button type="button" class="checkout-primary-btn" style="margin-bottom: 20px;" @onclick="DownloadReceipt" disabled="@isDownloadingReceipt">
+                        @(isDownloadingReceipt ? "Preparing invoice..." : "Download Order Invoice")
+                    </button>
+                    <a href="/marketplace" class="checkout-primary-btn">
+                        Continue Shopping ↗
+                    </a>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(receiptDownloadMessage))
+                {
+                    <p class="checkout-error">@receiptDownloadMessage</p>
+                }
             </div>
         }
         else if (Cart.Items.Count == 0)
@@ -278,9 +304,9 @@
                             <strong>₱@Total.ToString("N2")</strong>
                         </div>
 
-                        <button class="checkout-primary-btn checkout-place-order"
-                                @onclick="PlaceOrder">
-                            Place Order <span>↗</span>
+                        <button type="button" class="checkout-primary-btn checkout-place-order"
+                                @onclick="PlaceOrder" disabled="@isSubmitting">
+                            @(isSubmitting ? "Placing Order..." : "Place Order") <span>↗</span>
                         </button>
 
                         @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -300,10 +326,7 @@
 
     </main>
 
-    <footer class="checkout-footer">
-        <span>© 2026 Fairtax Farmers Mart</span>
-        <span>Rooted in Aklan, Philippines ✳</span>
-    </footer>
+    <TrustFooter />
 
 </div>
 
@@ -327,6 +350,11 @@
 
     private string errorMessage = "";
     private string orderMessage = "";
+    private string receiptDownloadMessage = "";
+    private Order? completedOrder;
+    private bool isSubmitting = false;
+    private bool isDownloadingReceipt;
+    private bool receiptDownloaded;
 
     private readonly Dictionary<string, decimal> DeliveryRates = new()
     {
@@ -391,8 +419,6 @@
     {
         InvokeAsync(StateHasChanged);
     }
-    
-    private bool isSubmitting = false;
 
     private async Task PlaceOrder()
     {
@@ -430,46 +456,85 @@
 
         isSubmitting = true;
 
-        var newOrder = new Order
+        try
         {
-            UserId = Auth.CurrentUser.UserId,
-            CustomerName = fullName,
-            Email = email,
-            Phone = phone,
-            Address = needsAddress ? address : "",
-            Municipality = needsAddress ? municipality : "",
-            Notes = deliveryNotes,
-            DeliveryMethod = deliveryMethod,
-            PaymentMethod = paymentMethod,
-            Subtotal = Subtotal,
-            DeliveryFee = DeliveryFee,
-            Total = Total,
-            Lines = Cart.Items.Select(item => new OrderLine
+            var newOrder = new Order
             {
-                ProductId = item.Id,
-                Name = item.Name,
-                Emoji = item.Emoji,
-                Price = item.Price,
-                Unit = item.Unit,
-                Quantity = item.Quantity
-            }).ToList()
-        };
+                UserId = Auth.CurrentUser.UserId,
+                CustomerName = fullName,
+                Email = email,
+                Phone = phone,
+                Address = needsAddress ? address : "",
+                Municipality = needsAddress ? municipality : "",
+                Notes = deliveryNotes,
+                DeliveryMethod = deliveryMethod,
+                PaymentMethod = paymentMethod,
+                Subtotal = Subtotal,
+                DeliveryFee = DeliveryFee,
+                Total = Total,
+                Lines = Cart.Items.Select(item => new OrderLine
+                {
+                    ProductId = item.Id,
+                    Name = item.Name,
+                    Emoji = item.Emoji,
+                    Price = item.Price,
+                    Unit = item.Unit,
+                    Quantity = item.Quantity
+                }).ToList()
+            };
 
-        var result = await Orders.PlaceAsync(newOrder);
+            var result = await Orders.PlaceAsync(newOrder);
 
-        isSubmitting = false;
-
-        if (result.Success && result.SavedOrder is not null)
-        {
-            orderMessage = $"Order {result.SavedOrder.Id} for ₱{Total:N2} has been saved!";
-            Cart.Clear();
+            if (result.Success && result.SavedOrder is not null)
+            {
+                completedOrder = result.SavedOrder;
+                receiptDownloaded = false;
+                receiptDownloadMessage = "";
+                orderMessage = $"Order {result.SavedOrder.Id} for ₱{Total:N2} has been saved!";
+                Cart.Clear();
+            }
+            else
+            {
+                errorMessage = result.ErrorMessage;
+            }
         }
-        else
+        finally
         {
-            errorMessage = result.ErrorMessage;
+            isSubmitting = false;
         }
     }
 
+private async Task DownloadReceipt()
+    {
+        if (completedOrder is null)
+        {
+            receiptDownloadMessage = "The order invoice is not available.";
+            return;
+        }
+
+        isDownloadingReceipt = true;
+        receiptDownloadMessage = "";
+
+        try
+        {
+            var pdf = ReceiptPdf.Generate(completedOrder);
+            var safeOrderId = string.Concat(completedOrder.Id.Where(character =>
+                char.IsLetterOrDigit(character) || character == '-'));
+            await JS.InvokeVoidAsync(
+                "fairtaxReceipt.downloadPdf",
+                Convert.ToBase64String(pdf),
+                $"Fairtax-Order-Invoice-{safeOrderId}.pdf");
+            receiptDownloaded = true;
+        }
+        catch (JSException)
+        {
+            receiptDownloadMessage = "Your order was saved, but the invoice could not be downloaded. Use the button to try again.";
+        }
+        finally
+        {
+            isDownloadingReceipt = false;
+        }
+    }
 
     public void Dispose()
     {

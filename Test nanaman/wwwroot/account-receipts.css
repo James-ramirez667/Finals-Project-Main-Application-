@@ -1,0 +1,246 @@
+    .buyer-page .account-receipts-main {
+    width: min(92%, 1040px);
+    max-width: 1040px;
+    padding: 38px 0 76px;
+}
+
+.buyer-page .account-receipts-main > .buyer-heading {
+    margin-bottom: 30px;
+}
+
+.buyer-page .account-receipts-main > .buyer-heading .breadcrumb-back {
+    margin-bottom: 20px;
+}
+
+.buyer-page .account-receipts-main > .buyer-heading h1 {
+    margin: 10px 0 8px;
+}
+
+.buyer-page .account-receipts-main > .buyer-heading p {
+    max-width: 560px;
+    line-height: 1.65;
+}
+
+.buyer-page .account-receipts-list {
+    display: grid;
+    gap: 22px;
+}
+
+.buyer-page .account-receipt-card {
+    min-width: 0;
+    padding: 26px 30px;
+    border: 1px solid #e4dfd1;
+    border-radius: 20px;
+    background: #fffdf8;
+    box-shadow: 0 10px 28px rgba(48, 57, 39, .07);
+}
+
+.buyer-page .account-receipt-top {
+    align-items: center;
+    gap: 20px;
+    padding-bottom: 20px;
+    border-bottom-color: #e9e4d8;
+}
+
+.buyer-page .account-receipt-top .section-kicker {
+    color: #a45b3e;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.7px;
+}
+
+.buyer-page .account-receipt-top h2 {
+    margin: 7px 0 5px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: .1px;
+}
+
+.buyer-page .account-receipt-top p {
+    color: #777767;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.buyer-page .account-receipt-top .status-badge {
+    flex: 0 0 auto;
+}
+
+.buyer-page .account-receipt-facts {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    margin: 0;
+    padding: 14px 0;
+    border-bottom: 1px solid #e9e4d8;
+}
+
+.buyer-page .account-receipt-facts > .account-receipt-fact {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 7px;
+    min-width: 0;
+    min-height: 66px;
+    padding: 10px 16px;
+    border-right: 1px solid #eee9df;
+}
+
+.buyer-page .account-receipt-facts > .account-receipt-fact:nth-child(3n + 1) {
+    padding-left: 0;
+}
+
+.buyer-page .account-receipt-facts > .account-receipt-fact:nth-child(3n) {
+    padding-right: 0;
+    border-right: 0;
+}
+
+.buyer-page .account-receipt-facts > .account-receipt-fact > span {
+    display: block !important;
+    margin: 0;
+    color: #777767;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.buyer-page .account-receipt-facts > .account-receipt-fact > strong {
+    display: block !important;
+    max-width: 100%;
+    color: #34382c;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.buyer-page .account-receipt-facts > .account-receipt-total {
+    border-radius: 10px;
+    background: #f5f1e7;
+}
+
+.buyer-page .account-receipt-facts > .account-receipt-total > strong {
+    color: #39452b;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.buyer-page .account-receipt-items {
+    display: grid !important;
+    gap: 0 !important;
+    margin: 0;
+    padding: 15px 0;
+    border-top: 0;
+    border-bottom: 1px solid #e9e4d8;
+    list-style: none !important;
+}
+
+.buyer-page .account-receipt-items li {
+    align-items: flex-start;
+    gap: 18px;
+    padding: 8px 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.buyer-page .account-receipt-items li span {
+    min-width: 0;
+    color: #555b50;
+}
+
+.buyer-page .account-receipt-items li strong {
+    color: #34382c;
+    font-size: 12px;
+}
+
+.buyer-page .account-receipt-address {
+    margin: 15px 0 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f5f1e7;
+    color: #62685d;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.buyer-page .account-receipt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.buyer-page .account-receipt-actions .buyer-btn {
+    min-height: 46px;
+    padding: 11px 22px;
+}
+
+.buyer-page .account-receipt-actions .buyer-btn-outline {
+    background: transparent;
+}
+
+.buyer-page .account-receipt-card > .account-error {
+    margin: 14px 0 0;
+    line-height: 1.5;
+}
+
+@media (max-width: 650px) {
+    .buyer-page .account-receipts-main {
+        width: 92%;
+        padding: 26px 0 54px;
+    }
+
+    .buyer-page .account-receipt-card {
+        padding: 21px 18px;
+        border-radius: 17px;
+    }
+
+    .buyer-page .account-receipt-top {
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .buyer-page .account-receipt-top h2 {
+        font-size: 17px;
+        overflow-wrap: anywhere;
+    }
+
+    .buyer-page .account-receipt-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .buyer-page .account-receipt-facts > .account-receipt-fact {
+        min-height: 62px;
+        padding: 10px 12px;
+        border-right: 0;
+    }
+
+    .buyer-page .account-receipt-facts > .account-receipt-fact:nth-child(odd) {
+        padding-left: 0;
+        border-right: 1px solid #eee9df;
+    }
+
+    .buyer-page .account-receipt-facts > .account-receipt-fact:nth-child(even) {
+        padding-right: 0;
+    }
+
+    .buyer-page .account-receipt-facts > .account-receipt-total {
+        padding-left: 12px;
+    }
+
+    .buyer-page .account-receipt-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .buyer-page .account-receipt-actions .buyer-btn {
+        width: 100%;
+        margin: 0;
+    }
+}

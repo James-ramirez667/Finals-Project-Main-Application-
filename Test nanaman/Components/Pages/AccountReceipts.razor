@@ -1,0 +1,189 @@
+@page "/account/receipts"
+@using Main_Application.Services
+@implements IDisposable
+@inject AuthService Auth
+@inject OrderService Orders
+@inject ReceiptPdfService ReceiptPdf
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>My Receipts | Fairtax Farmers Mart</PageTitle>
+
+<div class="buyer-page">
+    <BuyerHeader Active="orders" />
+
+    <main class="buyer-main account-main account-receipts-main">
+        <div class="buyer-heading">
+            <a class="breadcrumb-back" href="/account">← My Account</a>
+            <span class="section-kicker">YOUR PURCHASES</span>
+            <h1>My <em>receipts.</em></h1>
+            <p>Orders placed using your Fairtax account and their PDF receipts.</p>
+        </div>
+
+        @if (isLoading)
+        {
+            <div class="account-card"><p class="account-note">Loading your order history...</p></div>
+        }
+        else if (!string.IsNullOrWhiteSpace(loadError) && UserOrders.Count == 0)
+        {
+            <div class="buyer-empty">
+                <span>⚠️</span>
+                <h2>Couldn't load your receipts</h2>
+                <p>@loadError</p>
+                <button type="button" class="buyer-btn" @onclick="LoadReceipts">Try again</button>
+            </div>
+        }
+        else if (UserOrders.Count == 0)
+        {
+            <div class="buyer-empty">
+                <span>🧾</span>
+                <h2>No receipts yet</h2>
+                <p>Your completed checkouts will appear here with their order details and downloadable receipts.</p>
+                <a class="buyer-btn" href="/marketplace">Start Shopping</a>
+            </div>
+        }
+        else
+        {
+            @if (!string.IsNullOrWhiteSpace(loadError))
+            {
+                <p class="account-error">@loadError Showing receipts already available in this session.</p>
+            }
+            <section class="account-receipts-list">
+                @foreach (var order in UserOrders)
+                {
+                    <article class="account-receipt-card">
+                        <div class="account-receipt-top">
+                            <div>
+                                <span class="section-kicker">ORDER RECEIPT</span>
+                                <h2>@order.Id</h2>
+                                <p>@order.CreatedAt.ToLocalTime().ToString("MMMM d, yyyy · h:mm tt")</p>
+                            </div>
+                            <span class="status-badge @order.StatusCss">@order.StatusText</span>
+                        </div>
+
+                        <div class="account-receipt-facts">
+                            <div class="account-receipt-fact"><span>Items</span><strong>@order.ItemCount item@(order.ItemCount == 1 ? "" : "s")</strong></div>
+                            <div class="account-receipt-fact"><span>Payment method</span><strong>@order.PaymentMethod</strong></div>
+                            <div class="account-receipt-fact"><span>Delivery</span><strong>@order.DeliveryMethod</strong></div>
+                            <div class="account-receipt-fact"><span>Subtotal</span><strong>₱@order.Subtotal.ToString("N2")</strong></div>
+                            <div class="account-receipt-fact"><span>Delivery fee</span><strong>@(order.DeliveryFee == 0 ? "Free" : $"₱{order.DeliveryFee:N2}")</strong></div>
+                            <div class="account-receipt-fact account-receipt-total"><span>Order total</span><strong>₱@order.Total.ToString("N2")</strong></div>
+                        </div>
+
+                        <ul class="account-receipt-items">
+                            @foreach (var item in order.Lines)
+                            {
+                                <li><span>@item.Quantity × @item.Name (@item.Unit)</span><strong>₱@item.LineTotal.ToString("N2")</strong></li>
+                            }
+                        </ul>
+
+                        @if (!string.IsNullOrWhiteSpace(GetDeliveryDetails(order)))
+                        {
+                            <p class="account-receipt-address">Address / pickup details: @GetDeliveryDetails(order)</p>
+                        }
+
+                        <div class="account-receipt-actions">
+                            <button type="button" class="buyer-btn" @onclick="() => DownloadReceipt(order)" disabled="@isDownloading">
+                                @(isDownloading ? "Preparing invoice..." : "Download Order Invoice")
+                            </button>
+                            <a class="buyer-btn buyer-btn-outline" href="/order/@order.Id">View order</a>
+                        </div>
+
+                        @if (downloadErrorOrderId == order.Id)
+                        {
+                            <p class="account-error">@downloadError</p>
+                        }
+                    </article>
+                }
+            </section>
+        }
+    </main>
+
+    <BuyerFooter />
+</div>
+
+@code {
+    private IReadOnlyList<Order> UserOrders =>
+        Auth.CurrentUser is null
+            ? Array.Empty<Order>()
+            : Orders.All
+                .Where(order => order.UserId == Auth.CurrentUser.UserId)
+                .ToList();
+
+    private bool isLoading;
+    private bool isDownloading;
+    private string? loadError;
+    private string? downloadErrorOrderId;
+    private string downloadError = "";
+
+    protected override void OnInitialized()
+    {
+        Orders.OnChange += HandleOrdersChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.CurrentUser is null)
+        {
+            Navigation.NavigateTo("/login?returnUrl=/account/receipts", replace: true);
+            return;
+        }
+
+        await LoadReceipts();
+    }
+
+    private async Task LoadReceipts()
+    {
+        if (Auth.CurrentUser is null)
+        {
+            Navigation.NavigateTo("/login?returnUrl=/account/receipts", replace: true);
+            return;
+        }
+
+        isLoading = true;
+        await Orders.LoadUserOrdersAsync(Auth.CurrentUser.UserId);
+        loadError = null;
+        isLoading = false;
+    }
+
+    private void HandleOrdersChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static string GetDeliveryDetails(Order order) =>
+        string.Join(", ", new[] { order.Address, order.Municipality }
+            .Where(value => !string.IsNullOrWhiteSpace(value)));
+
+    private async Task DownloadReceipt(Order order)
+    {
+        isDownloading = true;
+        downloadError = "";
+        downloadErrorOrderId = null;
+
+        try
+        {
+            var pdf = ReceiptPdf.Generate(order);
+            var safeOrderId = string.Concat(order.Id.Where(character =>
+                char.IsLetterOrDigit(character) || character == '-'));
+            await JS.InvokeVoidAsync(
+                "fairtaxReceipt.downloadPdf",
+                Convert.ToBase64String(pdf),
+                $"Fairtax-Order-Invoice-{safeOrderId}.pdf");
+        }
+        catch (JSException)
+        {
+            downloadErrorOrderId = order.Id;
+            downloadError = "The order invoice could not be downloaded. Please try again.";
+        }
+        finally
+        {
+            isDownloading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Orders.OnChange -= HandleOrdersChanged;
+    }
+}

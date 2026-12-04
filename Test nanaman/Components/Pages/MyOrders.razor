@@ -1,8 +1,9 @@
 ﻿@page "/orders"
-@using Fairtax.Services
-@using Test_nanaman.Components.Layout
+@using Main_Application.Services
 @implements IDisposable
 @inject OrderService Orders
+@inject AuthService Auth
+@inject NavigationManager Navigation
 
 <PageTitle>My Orders | Fairtax Farmers Mart</PageTitle>
 
@@ -13,12 +14,21 @@
     <main class="buyer-main">
 
         <div class="buyer-heading">
+            <a class="breadcrumb-back" href="/account">← My Account</a>
             <span class="section-kicker">YOUR PURCHASES</span>
             <h1>My <em>orders.</em></h1>
             <p>Track what you've ordered from local farmers and producers.</p>
         </div>
 
-        @if (Orders.All.Count == 0)
+        @if (isLoading)
+        {
+            <div class="buyer-empty">
+                <span>⏳</span>
+                <h2>Loading your orders...</h2>
+                <p>Fetching your order history from the market.</p>
+            </div>
+        }
+        else if (UserOrders.Count == 0)
         {
             <div class="buyer-empty">
                 <span>🧺</span>
@@ -33,6 +43,7 @@
                 <button class="category-chip @(filter == "all" ? "selected" : "")" @onclick='() => filter = "all"'>All</button>
                 <button class="category-chip @(filter == "active" ? "selected" : "")" @onclick='() => filter = "active"'>Active</button>
                 <button class="category-chip @(filter == "done" ? "selected" : "")" @onclick='() => filter = "done"'>Completed</button>
+                <button class="category-chip @(filter == "cancelled" ? "selected" : "")" @onclick='() => filter = "cancelled"'>Cancelled</button>
             </div>
 
             @if (!Filtered().Any())
@@ -87,10 +98,26 @@
 
 @code {
     private string filter = "all";
+    private bool isLoading = true;
 
-    protected override void OnInitialized()
+    private IReadOnlyList<Order> UserOrders =>
+        Auth.CurrentUser is null
+            ? Array.Empty<Order>()
+            : Orders.All.Where(o => o.UserId == Auth.CurrentUser.UserId).ToList();
+
+    protected override async Task OnInitializedAsync()
     {
+        if (!Auth.IsLoggedIn || Auth.CurrentUser is null)
+        {
+            Navigation.NavigateTo("/login?returnUrl=/orders", replace: true);
+            return;
+        }
+
         Orders.OnChange += HandleChanged;
+
+        isLoading = true;
+        await Orders.LoadUserOrdersAsync(Auth.CurrentUser.UserId);
+        isLoading = false;
     }
 
     private void HandleChanged()
@@ -102,9 +129,10 @@
     {
         return filter switch
         {
-            "active" => Orders.All.Where(o => o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled)),
-            "done" => Orders.All.Where(o => o.Status is OrderStatus.Delivered or OrderStatus.Cancelled),
-            _ => Orders.All
+            "active" => UserOrders.Where(o => o.Status is not (OrderStatus.Delivered or OrderStatus.Cancelled)),
+            "done" => UserOrders.Where(o => o.Status is OrderStatus.Delivered or OrderStatus.Cancelled),
+            "cancelled" => UserOrders.Where(o => o.Status == OrderStatus.Cancelled),
+            _ => UserOrders
         };
     }
 

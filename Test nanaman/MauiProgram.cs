@@ -18,10 +18,11 @@ public static class MauiProgram
 
         builder.Services.AddMauiBlazorWebView();
 
-        builder.Services.AddSingleton<Fairtax.Services.CartService>();
-        builder.Services.AddScoped<Fairtax.Services.ProductService>();
-        builder.Services.AddSingleton<Fairtax.Services.OrderService>();
-        builder.Services.AddSingleton<Fairtax.Services.AuthService>();
+        builder.Services.AddSingleton<Main_Application.Services.CartService>();
+        builder.Services.AddSingleton<Main_Application.Services.ProductService>();
+        builder.Services.AddSingleton<Main_Application.Services.OrderService>();
+        builder.Services.AddScoped<Main_Application.Services.AuthService>();
+        builder.Services.AddSingleton<Main_Application.Services.ReceiptPdfService>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
@@ -29,7 +30,7 @@ public static class MauiProgram
 #endif
 
         string baseUrl = DeviceInfo.Platform == DevicePlatform.Android
-        ? "https://10.0.2"
+        ? "https://10.0.2.2:7136/"
         : "https://localhost:7136/";
 
         builder.Services.AddHttpClient("FarmApi", client =>

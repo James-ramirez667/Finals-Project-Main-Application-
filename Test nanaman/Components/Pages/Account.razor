@@ -1,0 +1,217 @@
+@page "/account"
+@using Main_Application.Services
+@implements IDisposable
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<PageTitle>My Account | Fairtax Farmers Mart</PageTitle>
+
+<div class="buyer-page">
+    <TrustHeader />
+
+    <main class="buyer-main account-main">
+        @if (Auth.CurrentUser is null)
+        {
+            <div class="account-details">
+                <p>Redirecting to sign in...</p>
+            </div>
+        }
+        else
+        {
+            <div class="account-breadcrumb"><a href="/">Home</a><span>/</span><strong>My Account</strong></div>
+            <h1 class="account-page-title">My Account</h1>
+
+            <div class="account-settings-layout">
+                <nav class="account-sidebar" aria-label="Account navigation">
+                    <a class="account-nav-link active" href="#my-details"><span>◉</span>My details</a>
+                    <a class="account-nav-link" href="/orders"><span>▣</span>My orders</a>
+                    <a class="account-nav-link" href="/account/receipts"><span>▤</span>View receipts</a>
+                </nav>
+
+                <div class="account-settings-content">
+                    <section class="account-settings-panel" id="my-details">
+                        <div class="account-panel-heading">
+                            <span class="section-kicker">PERSONAL INFORMATION</span>
+                            <h2>My details</h2>
+                            <p>Keep your contact details up to date for orders and delivery.</p>
+                        </div>
+
+                        <EditForm Model="profile" OnValidSubmit="SaveProfile">
+                            <DataAnnotationsValidator />
+                            <div class="account-edit-grid">
+                                <div class="account-edit-field">
+                                    <label for="profile-first-name">First name</label>
+                                    <InputText id="profile-first-name" @bind-Value="profile.FirstName" autocomplete="given-name" />
+                                    <ValidationMessage For="@(() => profile.FirstName)" />
+                                </div>
+                                <div class="account-edit-field">
+                                    <label for="profile-last-name">Last name</label>
+                                    <InputText id="profile-last-name" @bind-Value="profile.LastName" autocomplete="family-name" />
+                                    <ValidationMessage For="@(() => profile.LastName)" />
+                                </div>
+                                <div class="account-edit-field">
+                                    <label for="profile-mobile">Mobile number</label>
+                                    <InputText id="profile-mobile" @bind-Value="profile.MobileNumber" type="tel" autocomplete="tel" placeholder="09XXXXXXXXX" />
+                                    <ValidationMessage For="@(() => profile.MobileNumber)" />
+                                </div>
+                                <div class="account-edit-field">
+                                    <label for="profile-email">Email address</label>
+                                    <input id="profile-email" value="@Auth.CurrentUser.Email" readonly />
+                                    <small>Your sign-in email can't be changed here.</small>
+                                </div>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(profileMessage))
+                            {
+                                <p class="account-profile-message @(profileSaved ? "success" : "error")" role="status">@profileMessage</p>
+                            }
+
+                            <button type="submit" class="account-save-button" disabled="@isSavingProfile">
+                                @(isSavingProfile ? "Saving..." : "Save changes")
+                            </button>
+                        </EditForm>
+                        <p class="account-local-note">Personal information changes are saved on this device. Your email remains connected to your sign-in account.</p>
+                    </section>
+                    <section style="background: #ffffff; border: 1px solid #e6e2d6; border-radius: 16px; padding: 1.5rem; margin-top: 1.5rem;">
+                        @if (Auth.CurrentUser?.Role != "Farmer / Producer")
+                        {
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
+                                <div style="max-width: 540px;">
+                                    <span style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; color: #5c6b4d; text-transform: uppercase;">
+                                        SELLER ACCESS
+                                    </span>
+                                    <h2 style="margin: 0.25rem 0 0.4rem; font-size: 1.25rem; color: #1f2918;">Become a Farmer / Producer</h2>
+                                    <p style="margin: 0; font-size: 0.9rem; color: #6b685e;">
+                                        List your fresh harvests on the Fairtax Marketplace, upload produce photos, manage your own inventory, and receive customer orders directly while keeping all buyer features.
+                                    </p>
+                                </div>
+
+                                <button type="button"
+                                        disabled="@isUpgradingRole"
+                                        @onclick="UpgradeToFarmer"
+                                        style="background: #2d3b22; color: #ffffff; border: none; padding: 0.75rem 1.35rem; border-radius: 999px; font-weight: 600; cursor: pointer; white-space: nowrap;">
+                                    @(isUpgradingRole ? "Upgrading account..." : "🌱 Become a Farmer ↗")
+                                </button>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(roleMessage))
+                            {
+                                <div style="margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 10px; font-size: 0.9rem; background: @(roleUpgradeSuccess ? "#f0f4eb" : "#fee2e2"); color: @(roleUpgradeSuccess ? "#2d3b22" : "#991b1b");">
+                                    @roleMessage
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                                <div>
+                                    <span style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; color: #2d3b22; text-transform: uppercase;">
+                                        ACTIVE FARMER / PRODUCER
+                                    </span>
+                                    <h2 style="margin: 0.25rem 0 0.35rem; font-size: 1.25rem; color: #1f2918;">Farmer Functions Unlocked</h2>
+                                    <p style="margin: 0; font-size: 0.9rem; color: #6b685e;">
+                                        Manage your farm listings, upload produce photos, request Popular badges, and track incoming customer orders.
+                                    </p>
+                                </div>
+
+                                <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+                                    <a href="/seller"
+                                       style="background: #2d3b22; color: #ffffff; text-decoration: none; padding: 0.7rem 1.25rem; border-radius: 999px; font-weight: 600; font-size: 0.9rem;">
+                                        🌱 Open Seller Dashboard ↗
+                                    </a>
+                                    <a href="/marketplace"
+                                       style="background: #faf8f2; color: #2d3b22; border: 1px solid #d6d2c4; text-decoration: none; padding: 0.7rem 1.15rem; border-radius: 999px; font-weight: 600; font-size: 0.9rem;">
+                                        View Marketplace
+                                    </a>
+                                </div>
+                            </div>
+                        }
+                    </section>
+                    <section class="account-settings-panel account-settings-summary" id="account-settings">
+                        <div class="account-panel-heading">
+                            <span class="section-kicker">SETTINGS</span>
+                            <h2>Account settings</h2>
+                        </div>
+                        <div class="account-setting-row"><span>Account type</span><strong>@Auth.CurrentUser.Role</strong></div>
+                        <div class="account-setting-row"><span>Account ID</span><strong>#@Auth.CurrentUser.UserId</strong></div>
+                        <button type="button" class="account-signout-button" @onclick="SignOut">Sign out</button>
+                    </section>
+                </div>
+            </div>
+        }
+    </main>
+
+    <BuyerFooter />
+</div>
+
+@code {
+    private AccountProfileModel profile = new();
+    private bool isSavingProfile;
+    private bool profileSaved;
+    private string profileMessage = "";
+    private bool isUpgradingRole;
+    private bool roleUpgradeSuccess;
+    private string roleMessage = "";
+
+    protected override void OnInitialized()
+    {
+        Auth.OnAuthStateChanged += HandleAuthChanged;
+
+        profile.FirstName = Auth.CurrentUser.FirstName;
+        profile.LastName = Auth.CurrentUser.LastName;
+        profile.MobileNumber = Auth.CurrentUser.MobileNumber;
+    }
+
+    private async Task UpgradeToFarmer()
+    {
+        roleMessage = "";
+        isUpgradingRole = true;
+
+        var (success, message) = await Auth.BecomeFarmerAsync();
+
+        isUpgradingRole = false;
+        roleUpgradeSuccess = success;
+        roleMessage = message;
+    }
+
+    private async Task SaveProfile()
+    {
+        profileMessage = "";
+        profileSaved = false;
+        isSavingProfile = true;
+
+        var result = await Auth.UpdateCurrentProfileAsync(profile.FirstName, profile.LastName, profile.MobileNumber);
+
+        isSavingProfile = false;
+        profileSaved = result.Success;
+        profileMessage = result.ErrorMessage;
+    }
+
+    private void HandleAuthChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
+    }
+
+    public sealed class AccountProfileModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "First name is required.")]
+        public string FirstName { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Last name is required.")]
+        public string LastName { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Mobile number is required.")]
+        public string MobileNumber { get; set; } = "";
+    }
+
+    private void SignOut()
+    {
+        Auth.Logout();
+        Navigation.NavigateTo("/");
+    }
+}

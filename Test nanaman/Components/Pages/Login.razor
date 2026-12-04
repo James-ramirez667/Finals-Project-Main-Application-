@@ -1,6 +1,6 @@
 ﻿@page "/login"
-@layout Fairtax.Components.Layout.AuthLayout
-@inject Fairtax.Services.AuthService Auth
+@layout Main_Application.Components.Layout.AuthLayout
+@inject Main_Application.Services.AuthService Auth
 @inject NavigationManager Navigation
 
 <PageTitle>Sign In | Fairtax Farmers Mart</PageTitle>
@@ -48,7 +48,8 @@
                         <label>Email address</label>
                         <InputText @bind-Value="login.Email"
                                    type="email"
-                                   placeholder="you@example.com" />
+                                   autocomplete="email"
+                                   placeholder="You@email.com" />
                         <ValidationMessage For="@(() => login.Email)" />
                     </div>
 
@@ -88,7 +89,7 @@
                     <button type="submit" class="auth-submit" disabled="@isSubmitting">
                         @(isSubmitting ? "Signing In..." : "Sign In") <span>↗</span>
                     </button>
-                </EditForm>
+                </EditForm> 
 
                 <div class="auth-divider">
                     <span>NEW TO FAIRTAX?</span>
@@ -117,6 +118,14 @@
     private bool isSubmitting;
     private string message = "";
 
+    protected override void OnInitialized()
+    {
+        if (Auth.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/marketplace", replace: true);
+        }
+    }
+
     private void TogglePassword()
     {
         showPassword = !showPassword;
@@ -127,11 +136,14 @@
         message = "";
         isSubmitting = true;
 
-        var apiModel = new Fairtax.Services.LoginModel
+        var apiModel = new Main_Application.Services.LoginModel
         {
             Email = login.Email,
-            Password = login.Password
+            Password = login.Password,
+            RememberMe = login.RememberMe
         };
+
+
 
         var result = await Auth.LoginAsync(apiModel);
 
@@ -160,8 +172,7 @@
     {
         [System.ComponentModel.DataAnnotations.Required(
             ErrorMessage = "Please enter your email address.")]
-        [System.ComponentModel.DataAnnotations.EmailAddress(
-            ErrorMessage = "Enter a valid email address.")]
+        [Main_Application.Services.SupportedEmailAddress]
         public string Email { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.Required(

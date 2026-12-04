@@ -1,0 +1,251 @@
+    /* Dedicated account page styling; loaded after shared styles for predictable MAUI WebView rendering. */
+.buyer-page .account-main {
+    width: min(94%, 1180px);
+    max-width: 1180px;
+    padding: 30px 0 72px;
+    color: #34382c;
+}
+
+.buyer-page .account-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 22px;
+    color: #777767;
+    font-size: 13px;
+}
+
+.buyer-page .account-breadcrumb a { color: #59614d; text-decoration: none; }
+.buyer-page .account-breadcrumb strong { color: #39452b; font-weight: 700; }
+.buyer-page .account-page-title {
+    margin: 0 0 28px;
+    color: #263322;
+    font-family: 'DM Sans', sans-serif;
+    font-size: clamp(32px, 4vw, 42px);
+    font-weight: 700;
+    letter-spacing: -.8px;
+}
+
+.buyer-page .account-settings-layout {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    align-items: start;
+    gap: 28px;
+}
+
+.buyer-page .account-sidebar {
+    position: sticky;
+    top: 108px;
+    display: grid;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid #e6e1d4;
+    border-radius: 16px;
+    background: #fffdf7;
+    box-shadow: 0 8px 24px rgba(38, 51, 34, .06);
+}
+
+.buyer-page .account-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 10px;
+    color: #555b50;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background .18s ease, color .18s ease, transform .18s ease;
+}
+
+.buyer-page .account-nav-link > span {
+    display: grid;
+    width: 23px;
+    height: 23px;
+    place-items: center;
+    border-radius: 7px;
+    background: #f1ead6;
+    color: #39452b;
+    font-size: 14px;
+}
+
+.buyer-page .account-nav-link:hover,
+.buyer-page .account-nav-link.active {
+    background: #e7eee4;
+    color: #263e30;
+}
+
+.buyer-page .account-nav-link:hover { transform: translateX(2px); }
+.buyer-page .account-settings-content { display: grid; gap: 20px; min-width: 0; }
+
+.buyer-page .account-settings-panel {
+    padding: 32px;
+    border: 1px solid #e3e3dc;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(35, 44, 38, .07);
+}
+
+.buyer-page .account-panel-heading {
+    margin: 0 0 26px;
+    padding: 0 0 19px;
+    border-bottom: 1px solid #e6e5df;
+}
+
+.buyer-page .account-panel-heading .section-kicker {
+    color: #a45b3e;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+}
+
+.buyer-page .account-panel-heading h2 {
+    margin: 8px 0 6px;
+    color: #252b2e;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.buyer-page .account-panel-heading p {
+    margin: 0;
+    color: #73766f;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.buyer-page .account-edit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 23px 20px;
+}
+
+.buyer-page .account-edit-field {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.buyer-page .account-edit-field label {
+    color: #404840;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .7px;
+    text-transform: uppercase;
+}
+
+.buyer-page .account-edit-field input {
+    display: block;
+    width: 100%;
+    min-height: 47px;
+    margin: 0;
+    padding: 11px 14px;
+    border: 1px solid #cbd1cc;
+    border-radius: 8px;
+    background: #fff;
+    color: #252b2e;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+    box-shadow: inset 0 1px 2px rgba(30, 40, 34, .04);
+    transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.buyer-page .account-edit-field input:focus {
+    border-color: #48755e;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(72, 117, 94, .16);
+}
+
+.buyer-page .account-edit-field input[readonly] {
+    background: #f2f4f1;
+    color: #626a64;
+}
+
+.buyer-page .account-edit-field small {
+    color: #787d77;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.buyer-page .account-edit-field .validation-message {
+    color: #a34232;
+    font-size: 11px;
+}
+
+.buyer-page .account-save-button,
+.buyer-page .account-signout-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 142px;
+    min-height: 46px;
+    margin: 24px 0 0;
+    padding: 0 23px;
+    border: 1px solid #39452b;
+    border-radius: 8px;
+    background: #39452b;
+    color: #fffdf4;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 5px 12px rgba(57, 69, 43, .14);
+    transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+.buyer-page .account-save-button:hover:not(:disabled),
+.buyer-page .account-signout-button:hover {
+    transform: translateY(-2px);
+    border-color: #a45b3e;
+    background: #a45b3e;
+    box-shadow: 0 8px 16px rgba(164, 91, 62, .2);
+}
+
+.buyer-page .account-save-button:disabled { cursor: wait; opacity: .65; }
+.buyer-page .account-profile-message { margin: 16px 0 0; font-size: 13px; }
+.buyer-page .account-profile-message.success { color: #39734b; }
+.buyer-page .account-profile-message.error { color: #a34232; }
+.buyer-page .account-local-note { margin: 18px 0 0; color: #777a73; font-size: 11px; line-height: 1.6; }
+
+.buyer-page .account-settings-summary .account-panel-heading { margin-bottom: 8px; }
+.buyer-page .account-setting-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 15px 0;
+    border-bottom: 1px solid #edebe5;
+    font-size: 13px;
+}
+.buyer-page .account-setting-row span { color: #73766f; }
+.buyer-page .account-setting-row strong { color: #343a35; text-align: right; overflow-wrap: anywhere; }
+.buyer-page .account-signout-button { border-color: #b86e4d; background: #fff; color: #a45b3e; box-shadow: none; }
+.buyer-page .account-signout-button:hover { color: #fff; }
+
+.buyer-page .account-nav-link:focus-visible,
+.buyer-page .account-save-button:focus-visible,
+.buyer-page .account-signout-button:focus-visible {
+    outline: 3px solid #e9bd57;
+    outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+    .buyer-page .account-settings-layout { grid-template-columns: 1fr; gap: 18px; }
+    .buyer-page .account-sidebar { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .buyer-page .account-settings-panel { padding: 24px 20px; }
+}
+
+@media (max-width: 500px) {
+    .buyer-page .account-main { width: 92%; padding-top: 24px; }
+    .buyer-page .account-page-title { margin-bottom: 20px; font-size: 31px; }
+    .buyer-page .account-edit-grid { grid-template-columns: 1fr; gap: 17px; }
+    .buyer-page .account-sidebar { grid-template-columns: 1fr 1fr; }
+    .buyer-page .account-nav-link { gap: 8px; min-height: 44px; padding: 0 9px; font-size: 11px; }
+    .buyer-page .account-panel-heading h2 { font-size: 23px; }
+    .buyer-page .account-save-button,
+    .buyer-page .account-signout-button { width: 100%; }
+}

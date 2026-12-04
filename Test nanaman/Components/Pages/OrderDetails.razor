@@ -1,8 +1,9 @@
 ﻿@page "/order/{OrderId}"
-@using Fairtax.Services
-@using Test_nanaman.Components.Layout
+@using Main_Application.Services
 @implements IDisposable
 @inject OrderService Orders
+@inject AuthService Auth
+@inject NavigationManager Navigation
 
 <PageTitle>Order @OrderId | Fairtax Farmers Mart</PageTitle>
 
@@ -15,10 +16,21 @@
         @if (order is null)
         {
             <div class="buyer-empty">
-                <span>🔍</span>
-                <h2>Order not found</h2>
-                <p>We couldn't find an order with that number.</p>
-                <a href="/orders" class="buyer-btn">View My Orders</a>
+                <span>@(isLoadingOrder ? "🧾" : "🔍")</span>
+                <h2>@(isLoadingOrder ? "Loading order details" : "Order not found")</h2>
+                @if (isLoadingOrder)
+                {
+                    <p>Please wait while we retrieve this order.</p>
+                }
+                else
+                {
+                    <p>@(string.IsNullOrWhiteSpace(orderLoadError) ? "We couldn't find an order with that number." : orderLoadError)</p>
+                    @if (!string.IsNullOrWhiteSpace(orderLoadError))
+                    {
+                        <button type="button" class="buyer-btn" @onclick="LoadOrder">Try again</button>
+                    }
+                    <a href="/orders" class="buyer-btn">View My Orders</a>
+                }
             </div>
         }
         else
@@ -94,26 +106,37 @@
 
                 <div class="order-col">
 
-                    <section class="checkout-card">
+                    <section class="checkout-card order-delivery-card">
                         <div class="checkout-section-heading">
                             <span class="checkout-number">🚚</span>
                             <div>
                                 <h2>@(order.IsPickup ? "Pickup details" : "Delivery details")</h2>
-                                <p>@order.DeliveryMethod</p>
+                                <p>@(string.IsNullOrWhiteSpace(order.DeliveryMethod) ? "Delivery method not available" : order.DeliveryMethod)</p>
                             </div>
                         </div>
 
                         <div class="info-rows">
-                            <div><span>Name</span><b>@order.CustomerName</b></div>
-                            <div><span>Mobile</span><b>@order.Phone</b></div>
-                            <div><span>Email</span><b>@order.Email</b></div>
+                            <div><span>Name</span><b>@(string.IsNullOrWhiteSpace(order.CustomerName) ? "Not provided" : order.CustomerName)</b></div>
+                            <div><span>Mobile</span><b>@(string.IsNullOrWhiteSpace(order.Phone) ? "Not provided" : order.Phone)</b></div>
+                            <div><span>Email</span><b>@(string.IsNullOrWhiteSpace(order.Email) ? "Not provided" : order.Email)</b></div>
                             @if (!order.IsPickup)
                             {
-                                <div><span>Address</span><b>@order.Address, @order.Municipality, Aklan</b></div>
+                                @if (!string.IsNullOrWhiteSpace(order.Address))
+                                {
+                                    <div><span>Address</span><b>@order.Address</b></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(order.Municipality))
+                                {
+                                    <div><span>Municipality</span><b>@order.Municipality, Aklan</b></div>
+                                }
+                                @if (string.IsNullOrWhiteSpace(order.Address) && string.IsNullOrWhiteSpace(order.Municipality))
+                                {
+                                    <div><span>Address</span><b>No delivery address was saved for this order.</b></div>
+                                }
                             }
                             @if (!string.IsNullOrWhiteSpace(order.Notes))
                             {
-                                <div><span>Notes</span><b>@order.Notes</b></div>
+                                <div><span>Delivery notes</span><b>@order.Notes</b></div>
                             }
                         </div>
                     </section>
@@ -211,6 +234,8 @@
     public bool Placed { get; set; }
 
     private Order? order;
+    private bool isLoadingOrder;
+    private string? orderLoadError;
 
     private (string Label, string Icon)[] steps => new[]
     {
@@ -226,12 +251,33 @@
 
     protected override void OnInitialized()
     {
+        if (!Auth.IsLoggedIn)
+        {
+            Navigation.NavigateTo($"/login?returnUrl=/order/{OrderId}", replace: true);
+            return;
+        }
+
         Orders.OnChange += HandleChanged;
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadOrder();
+    }
+
+    private async Task LoadOrder()
     {
         order = Orders.Get(OrderId);
+        orderLoadError = null;
+        if (order is not null || Auth.CurrentUser is null)
+        {
+            return;
+        }
+
+        isLoadingOrder = true;
+        orderLoadError = await Orders.LoadUserOrdersAsync(Auth.CurrentUser.UserId);
+        order = Orders.Get(OrderId);
+        isLoadingOrder = false;
     }
 
     private void HandleChanged()
@@ -239,14 +285,14 @@
         InvokeAsync(StateHasChanged);
     }
 
-    private void Cancel()
+    private async Task Cancel()
     {
-        Orders.CancelAsync(OrderId);
+        await Orders.CancelAsync(OrderId);
     }
 
-    private void Advance()
+    private async Task Advance()
     {
-        Orders.AdvanceAsync(OrderId);
+        await Orders.AdvanceAsync(OrderId);
     }
 
     public void Dispose()

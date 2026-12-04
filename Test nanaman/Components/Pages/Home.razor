@@ -2,6 +2,11 @@
 
 <PageTitle>Fairtax Farmers Mart | Aklan</PageTitle>
 
+@namespace Main_Application.Components.Layout
+@implements IDisposable
+@inject Main_Application.Services.AuthService Auth
+@using Main_Application.Components.Layout
+
 <div class="fairtax">
 
     <header class="site-header">
@@ -18,8 +23,31 @@
         </nav>
 
         <div class="header-actions">
-            <a href="/login" class="nav-login">Sign In</a>
-            <a href="/register" class="header-cta">Join the community ↗</a>
+            @if (Auth.IsLoggedIn)
+            {
+                @if (Auth.CurrentUser?.Role == "Farmer / Producer")
+                {
+                    <a href="/seller"
+                       class="nav-login"
+                       style="display: inline-flex; align-items: center; gap: 0.45rem; border: 1px solid #2d3b22; background: transparent; color: #2d3b22; padding: 0.55rem 1.15rem; border-radius: 999px; font-weight: 600; text-decoration: none;">
+                        🌱 Seller Portal
+                    </a>
+                }
+
+                <HeaderAccountButton />
+
+                <button type="button"
+                        class="header-cta"
+                        style="border: none; cursor: pointer;"
+                        @onclick="Auth.Logout">
+                    Sign Out
+                </button>
+            }
+            else
+            {
+                <a href="/login" class="nav-login">Sign In</a>
+                <a href="/register" class="header-cta">Join the community ↗</a>
+            }
         </div>
 
         <button type="button"
@@ -35,22 +63,29 @@
 
     <nav class="mobile-nav @(menuOpen ? "active" : "")"
          aria-hidden="@(!menuOpen)">
-        <button type="button"
-                class="menu-toggle drawer-toggle @(menuOpen ? "active" : "")"
-                @onclick="ToggleMenu"
-                aria-label="Toggle navigation"
-                aria-expanded="@menuOpen">
-            <span></span>
-            <span></span>
-            <span></span>
-        </button>
-
-        <a href="/#home" @onclick="CloseMenu">Home</a>
-        <a href="/#story" @onclick="CloseMenu">Our Story</a>
+        <a href="/" @onclick="CloseMenu">Home</a>
+        <a href="#story" @onclick="CloseMenu">Our Story</a>
         <a href="/marketplace" @onclick="CloseMenu">Marketplace</a>
-        <a href="/#how" @onclick="CloseMenu">How It Works</a>
-        <a href="/login" @onclick="CloseMenu">Sign In</a>
-        <a href="/register" @onclick="CloseMenu">Join the community ↗</a>
+        <a href="#how" @onclick="CloseMenu">How It Works</a>
+
+        @if (Auth.IsLoggedIn)
+        {
+            @if (Auth.CurrentUser?.Role == "Farmer / Producer")
+            {
+                <a href="/seller" @onclick="CloseMenu">🌱 Seller Portal</a>
+            }
+
+            <div @onclick="CloseMenu">
+                <HeaderAccountButton />
+            </div>
+
+            <a href="#" @onclick="LogoutAndClose" @onclick:preventDefault="true">Sign Out</a>
+        }
+        else
+        {
+            <a href="/login" @onclick="CloseMenu">Sign In</a>
+            <a href="/register" @onclick="CloseMenu">Join the community ↗</a>
+        }
     </nav>
 
     <main>
@@ -356,62 +391,22 @@
 
     </main>
 
-    <!-- FOOTER -->
-
-    <footer class="trust-footer">
-
-        <!-- TOP: LOGO AND DESCRIPTION -->
-        <div class="trust-footer-top">
-
-            <p>
-                Bringing local agriculture a little closer to the
-                people who appreciate it.
-            </p>
-
-        </div>
-
-        <!-- THREE LINK COLUMNS -->
-        <div class="trust-footer-links">
-
-            <div>
-                <b>Explore</b>
-                <a href="/">Home</a>
-                <a href="/#story">Our Story</a>
-                <a href="/marketplace">Marketplace</a>
-                <a href="/#how">How It Works</a>
-            </div>
-
-            <div>
-                <b>Your Account</b>
-                <a href="/login">Sign In</a>
-                <a href="/register">Register</a>
-            </div>
-
-            <div>
-                <b>Information</b>
-                <a href="/about">About Us</a>
-                <a href="/faq">FAQ</a>
-                <a href="/contact">Contact Us</a>
-                <a href="/delivery-payment">Delivery &amp; Payment</a>
-                <a href="/refund-policy">Refund Policy</a>
-                <a href="/terms">Terms &amp; Conditions</a>
-                <a href="/privacy">Privacy Policy</a>
-            </div>
-
-        </div>
-
-        <!-- COPYRIGHT -->
-        <div class="trust-footer-bottom">
-            <span>© 2026 Fairtax Farmers Mart</span>
-            <span>Startup prototype · Aklan, Philippines</span>
-        </div>
-
-    </footer>
+    <TrustFooter />
 
 </div>
 
 @code {
     private bool menuOpen = false;
+
+    protected override void OnInitialized()
+    {
+        Auth.OnAuthStateChanged += HandleAuthChanged;
+    }
+
+    private void HandleAuthChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
 
     private void ToggleMenu()
     {
@@ -421,5 +416,16 @@
     private void CloseMenu()
     {
         menuOpen = false;
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
+    }
+
+    private void LogoutAndClose()
+    {
+        Auth.Logout();
+        CloseMenu();
     }
 }

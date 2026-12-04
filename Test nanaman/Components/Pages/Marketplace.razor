@@ -1,10 +1,10 @@
 ﻿@page "/marketplace"
-@using Fairtax.Services
+@using Main_Application.Services
 @implements IDisposable
 @inject CartService Cart
 @inject NavigationManager Navigation
-@inject Fairtax.Services.ProductService ProductService
-@inject Fairtax.Services.AuthService Auth
+@inject Main_Application.Services.ProductService ProductService
+@inject Main_Application.Services.AuthService Auth
 
 <PageTitle>Marketplace | Fairtax Farmers Mart</PageTitle>
 
@@ -25,7 +25,31 @@
         </nav>
 
         <div class="header-actions">
-            <a href="/login" class="nav-login">Sign In</a>
+            @if (Auth.IsLoggedIn)
+            {
+                @if (Auth.CurrentUser?.Role == "Farmer / Producer")
+                {
+                    <a href="/seller"
+                       class="nav-login"
+                       style="display: inline-flex; align-items: center; gap: 0.45rem; border: 1px solid #2d3b22; background: transparent; color: #2d3b22; padding: 0.55rem 1.15rem; border-radius: 999px; font-weight: 600; text-decoration: none;">
+                        🌱 Seller Portal
+                    </a>
+                }
+
+                <a href="/account" class="nav-login">My Account</a>
+
+                <button type="button"
+                        class="nav-login"
+                        style="background: transparent; border: none; cursor: pointer;"
+                        @onclick="Auth.Logout">
+                    Sign Out
+                </button>
+            }
+            else
+            {
+                <a href="/login" class="nav-login">Sign In</a>
+            }
+
             <button class="market-cart-button" @onclick="ToggleCart">
                 🛒 Cart
                 <span>@CartCount</span>
@@ -145,14 +169,24 @@
                 {
                     <article class="market-product-card">
 
-                        <div class="product-image @product.Color">
-                            <span class="product-category-label">
+                        <div class="product-visual" style="@(product.Picture is { Length: > 0 } ? "height: 175px; padding: 0; overflow: hidden; position: relative;" : "")">
+                            <span class="product-tag" style="@(product.Picture is { Length: > 0 } ? "position: absolute; top: 0.75rem; left: 0.75rem; z-index: 2; background: rgba(255, 255, 255, 0.92); color: #1f2918; padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;" : "")">
                                 @product.Category
                             </span>
-                            <span class="product-emoji">@product.Emoji</span>
+                            @if (product.Picture is { Length: > 0 })
+                            {
+                                <img src="data:image/jpeg;base64,@Convert.ToBase64String(product.Picture)"
+                                     alt="@product.Name"
+                                     style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0;" />
+                            }
+                            else
+                            {
+                                <span class="product-emoji">@product.Emoji</span>
+                            }
+
                             @if (product.Featured)
                             {
-                                <span class="product-featured">POPULAR</span>
+                                <span class="product-featured" style="@(product.Picture is { Length: > 0 } ? "position: absolute; top: 0.75rem; right: 0.75rem; z-index: 2;" : "")">POPULAR</span>
                             }
                         </div>
 
@@ -238,9 +272,9 @@
                     another way to showcase their harvest and connect
                     with customers.
                 </p>
-                <a href="/register" class="button-dark">
-                    Become a seller ↗
-                </a>
+                <button type="button" class="button-dark" @onclick="GoToBecomeFarmer">
+                    @(Auth.CurrentUser?.Role == "Farmer / Producer" ? "Open Seller Portal ↗" : "Become a seller ↗")
+                </button>
             </div>
             <div class="marketplace-bottom-art">🌱</div>
         </section>
@@ -275,13 +309,26 @@
                         @foreach (var item in CartItems)
                         {
                             <div class="cart-item">
-                                <span class="cart-item-emoji">@item.Emoji</span>
+                                @if (item.Picture is { Length: > 0 })
+                                {
+                                    <img src="data:image/jpeg;base64,@Convert.ToBase64String(item.Picture)"
+                                         alt="@item.Name"
+                                         class="cart-item-emoji"
+                                         style="padding: 0; object-fit: cover; border-radius: 10px; overflow: hidden;" />
+                                }
+                                else
+                                {
+                                    <span class="cart-item-emoji">@item.Emoji</span>
+                                }
                                 <div class="cart-item-info">
                                     <strong>@item.Name</strong>
                                     <small>@item.Quantity × ₱@item.Price.ToString("N2") / @item.Unit</small>
-                                    <button @onclick="() => RemoveFromCart(item.Id)">
-                                        Remove
-                                    </button>
+
+                                    <div class="quantity-control" style="margin-top: 0.45rem;">
+                                        <button type="button" @onclick="() => Cart.UpdateQuantity(item.Id, -1)">−</button>
+                                        <span>@item.Quantity</span>
+                                        <button type="button" @onclick="() => Cart.UpdateQuantity(item.Id, 1)">+</button>
+                                    </div>
                                 </div>
                                 <strong>₱@((item.Price * item.Quantity).ToString("N2"))</strong>
                             </div>
@@ -306,54 +353,7 @@
         </div>
     }
 
-    <footer class="trust-footer">
-        <div class="trust-footer-top">
-            <a href="/" class="trust-brand">
-                <span class="trust-mark">f.</span>
-                <span>
-                    fairtax
-                    <small>FARMERS MART</small>
-                </span>
-            </a>
-
-            <p>
-                Bringing local agriculture a little closer
-                to the people who appreciate it.
-            </p>
-        </div>
-
-        <div class="trust-footer-links">
-            <div>
-                <b>Explore</b>
-                <a href="/">Home</a>
-                <a href="/#story">Our Story</a>
-                <a href="/marketplace">Marketplace</a>
-                <a href="/#how">How It Works</a>
-            </div>
-
-            <div>
-                <b>Your Account</b>
-                <a href="/login">Sign In</a>
-                <a href="/register">Register</a>
-            </div>
-
-            <div>
-                <b>Information</b>
-                <a href="/about">About Us</a>
-                <a href="/faq">FAQ</a>
-                <a href="/contact">Contact Us</a>
-                <a href="/delivery-payment">Delivery &amp; Payment</a>
-                <a href="/refund-policy">Refund Policy</a>
-                <a href="/terms">Terms &amp; Conditions</a>
-                <a href="/privacy">Privacy Policy</a>
-            </div>
-        </div>
-
-        <div class="trust-footer-bottom">
-            <span>© 2026 Fairtax Farmers Mart</span>
-            <span>Startup prototype · Aklan, Philippines</span>
-        </div>
-    </footer>
+    <TrustFooter />
 </div>
 
 @code {
@@ -375,8 +375,27 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Auth.OnAuthStateChanged += HandleAuthChanged;
         Cart.OnChange += HandleCartChanged;
+        ProductService.OnChange += HandleProductsChanged;
         await ProductService.LoadProductsAsync();
+    }
+
+    private void HandleProductsChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleAuthChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Auth.OnAuthStateChanged -= HandleAuthChanged;
+        Cart.OnChange -= HandleCartChanged;
+        ProductService.OnChange -= HandleProductsChanged;
     }
 
     private IEnumerable<Product> GetFilteredProducts()
@@ -434,6 +453,7 @@
             product.Id,
             product.Name,
             product.Emoji,
+            product.Picture,
             product.Price,
             product.Unit,
             GetQuantity(product.Id));
@@ -441,9 +461,9 @@
         Quantities[product.Id] = 1;
     }
 
-    private void RemoveFromCart(int id)
+    private void ChangeCartQuantity(int id, int change)
     {
-        Cart.Remove(id);
+        Cart.UpdateQuantity(id, change);
     }
 
     private int CartCount => Cart.Count;
@@ -457,6 +477,23 @@
         InvokeAsync(StateHasChanged);
     }
 
+    private void GoToBecomeFarmer()
+    {
+        if (!Auth.IsLoggedIn || Auth.CurrentUser is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        if (Auth.CurrentUser.Role == "Farmer / Producer")
+        {
+            Navigation.NavigateTo("/seller");
+            return;
+        }
+
+        Navigation.NavigateTo("/account#become-farmer");
+    }
+
     private void GoToCheckout()
     {
         ShowCart = false;
@@ -468,11 +505,6 @@
         }
 
         Navigation.NavigateTo("/checkout");
-    }
-
-    public void Dispose()
-    {
-        Cart.OnChange -= HandleCartChanged;
     }
 
     private void ToggleCart()

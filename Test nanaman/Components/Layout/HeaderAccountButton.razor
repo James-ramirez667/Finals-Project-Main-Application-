@@ -1,0 +1,7 @@
+@namespace Main_Application.Components.Layout
+@inject Main_Application.Services.AuthService Auth
+
+<a href="@(Auth.CurrentUser?.Role == "Farmer / Producer" ? "/seller" : "/account")"
+   class="nav-login">
+    My Account
+</a>

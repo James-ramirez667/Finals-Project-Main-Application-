@@ -1,10 +1,12 @@
 ﻿using System.Net.Http.Json;
+using System.Text.Json;
 
-namespace Fairtax.Services;
+namespace Main_Application.Services;
 
 public enum OrderStatus
 {
     Pending,
+    Accepted,
     Preparing,
     OutForDelivery,
     Delivered,
@@ -52,25 +54,84 @@ public class Order
     public string StatusText => Status switch
     {
         OrderStatus.Pending => "Pending",
+        OrderStatus.Accepted => "Accepted",
         OrderStatus.Preparing => "Preparing",
-        OrderStatus.OutForDelivery => IsPickup ? "Ready for pickup" : "Out for delivery",
-        OrderStatus.Delivered => IsPickup ? "Picked up" : "Delivered",
-        _ => "Cancelled"
+        OrderStatus.OutForDelivery => "Out for Delivery",
+        OrderStatus.Delivered => "Delivered",
+        OrderStatus.Cancelled => "Cancelled",
+        _ => "Pending"
     };
 
-    public string StatusCss => Status.ToString().ToLowerInvariant();
+    public string StatusCss => Status switch
+    {
+        OrderStatus.Pending => "pending",
+        OrderStatus.Accepted => "accepted",
+        OrderStatus.Preparing => "preparing",
+        OrderStatus.OutForDelivery => "shipping",
+        OrderStatus.Delivered => "delivered",
+        OrderStatus.Cancelled => "cancelled",
+        _ => "pending"
+    };
+
+    public string StatusDescription => Status switch
+    {
+        OrderStatus.Pending => "Waiting for the seller to review and accept your order.",
+        OrderStatus.Accepted => "The seller accepted your order and scheduled harvest prep.",
+        OrderStatus.Preparing => "Your fresh produce is being harvested, packed, and checked.",
+        OrderStatus.OutForDelivery => "Your order is on the way to your delivery address.",
+        OrderStatus.Delivered => "Order delivered and completed.",
+        OrderStatus.Cancelled => "This order was cancelled.",
+        _ => "Order received."
+    };
 }
 
-public class OrderService
+public class OrderService : IDisposable
 {
     private readonly HttpClient _http;
     private readonly List<Order> _orders = new();
-
+    private CancellationTokenSource? _refreshCts;
+    private int? _trackedUserId;
+    private bool _trackAllOrders;
+    private int? _trackedSellerUserId;
     public event Action? OnChange;
 
     public OrderService(IHttpClientFactory httpClientFactory)
     {
         _http = httpClientFactory.CreateClient("FarmApi");
+        StartAutoRefresh(TimeSpan.FromSeconds(10));
+    }
+
+    private void StartAutoRefresh(TimeSpan interval)
+    {
+        _refreshCts = new CancellationTokenSource();
+        var token = _refreshCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(interval);
+            try
+            {
+                while (await timer.WaitForNextTickAsync(token))
+                {
+                    if (_trackedSellerUserId is int sellerId)
+                    {
+                        await LoadSellerOrdersAsync(sellerId);
+                    }
+                    else if (_trackAllOrders)
+                    {
+                        await LoadAllOrdersAsync();
+                    }
+                    else if (_trackedUserId is int userId)
+                    {
+                        await LoadUserOrdersAsync(userId);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // App closes
+            }
+        }, token);
     }
 
     public IReadOnlyList<Order> All =>
@@ -79,13 +140,19 @@ public class OrderService
     public Order? Get(string id) =>
         _orders.FirstOrDefault(o => o.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
-    // Fetch all orders from SQL Server API (for Admin / Farmer dashboard)
-    public async Task LoadAllOrdersAsync()
+    public async Task<string?> LoadAllOrdersAsync()
     {
+        _trackAllOrders = true;
+        _trackedUserId = null;
+        _trackedSellerUserId = null;
+
         try
         {
             var apiOrders = await _http.GetFromJsonAsync<List<ApiOrderResponse>>("api/orders");
-            if (apiOrders is null) return;
+            if (apiOrders is null)
+            {
+                return "The server returned no order data.";
+            }
 
             _orders.Clear();
             foreach (var o in apiOrders)
@@ -93,20 +160,96 @@ public class OrderService
                 _orders.Add(MapFromApi(o));
             }
             OnChange?.Invoke();
+            return null;
         }
-        catch
+        catch (Exception ex)
         {
-            // Keep existing cached list if offline
+            return $"Could not load orders: {ex.Message}";
         }
     }
 
-    // Fetch orders for a specific logged-in user
-    public async Task LoadUserOrdersAsync(int userId)
+    public async Task<string?> LoadSellerOrdersAsync(int sellerUserId)
     {
+        _trackAllOrders = false;
+        _trackedUserId = null;
+        _trackedSellerUserId = sellerUserId;
+
+        try
+        {
+            var response = await _http.GetAsync($"api/orders/seller/{sellerUserId}");
+            if (!response.IsSuccessStatusCode)
+            {
+                return $"Could not load seller orders (HTTP {(int)response.StatusCode}).";
+            }
+
+            var apiOrders = await response.Content.ReadFromJsonAsync<List<ApiOrderResponse>>() ?? new List<ApiOrderResponse>();
+
+            _orders.Clear();
+            foreach (var apiOrder in apiOrders)
+            {
+                _orders.Add(MapFromApi(apiOrder));
+            }
+
+            OnChange?.Invoke();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return $"Could not connect to server: {ex.Message}";
+        }
+    }
+
+    public async Task<(bool Success, string Message)> UpdateOrderStatusAsync(string orderId, string newStatus)
+    {
+        if (!int.TryParse(orderId, out int numericId))
+        {
+            return (false, "Invalid order ID.");
+        }
+
+        try
+        {
+            var response = await _http.PutAsJsonAsync($"api/orders/{numericId}/status", new { Status = newStatus });
+            if (!response.IsSuccessStatusCode)
+            {
+                var err = await response.Content.ReadAsStringAsync();
+                return (false, string.IsNullOrWhiteSpace(err) ? "Could not update order status." : err);
+            }
+
+            var localOrder = _orders.FirstOrDefault(o => o.Id == orderId);
+            if (localOrder is not null)
+            {
+                localOrder.Status = newStatus switch
+                {
+                    "Accepted" => OrderStatus.Accepted,
+                    "Preparing" => OrderStatus.Preparing,
+                    "Out for Delivery" => OrderStatus.OutForDelivery,
+                    "Delivered" => OrderStatus.Delivered,
+                    "Cancelled" => OrderStatus.Cancelled,
+                    _ => OrderStatus.Pending
+                };
+                OnChange?.Invoke();
+            }
+
+            return (true, $"Order #{orderId} marked as {newStatus}.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Connection error: {ex.Message}");
+        }
+    }
+
+    public async Task<string?> LoadUserOrdersAsync(int userId)
+    {
+        _trackAllOrders = false;
+        _trackedUserId = userId;
+
         try
         {
             var apiOrders = await _http.GetFromJsonAsync<List<ApiOrderResponse>>($"api/orders/user/{userId}");
-            if (apiOrders is null) return;
+            if (apiOrders is null)
+            {
+                return "The server returned no order data.";
+            }
 
             _orders.Clear();
             foreach (var o in apiOrders)
@@ -114,14 +257,14 @@ public class OrderService
                 _orders.Add(MapFromApi(o));
             }
             OnChange?.Invoke();
+            return null;
         }
-        catch
+        catch (Exception ex)
         {
-            // Keep existing cached list if offline
+            return $"Could not load orders: {ex.Message}";
         }
     }
-
-    // Save a new order to SQL Server via POST /api/orders
+    
     public async Task<(bool Success, Order? SavedOrder, string ErrorMessage)> PlaceAsync(Order order)
     {
         var payload = new
@@ -220,12 +363,13 @@ public class OrderService
             DbId = o.Id,
             Id = $"FT-{o.CreatedAt:yyMMdd}-{o.Id:000}",
             UserId = o.UserId,
-            CustomerName = o.CustomerName ?? "",
-            Email = o.CustomerEmail ?? "",
-            Phone = o.CustomerPhone ?? "",
-            DeliveryMethod = o.DeliveryMethod ?? "",
-            Address = o.DeliveryAddress ?? "",
-            Municipality = o.Municipality ?? "",
+            CustomerName = FirstAvailable(o.CustomerName, o.Name),
+            Email = FirstAvailable(o.CustomerEmail, o.Email),
+            Phone = FirstAvailable(o.CustomerPhone, o.Phone),
+            DeliveryMethod = FirstAvailable(o.DeliveryMethod, o.DeliveryOption),
+            Address = FirstAvailable(o.DeliveryAddress, o.Address),
+            Municipality = FirstAvailable(o.Municipality, o.MunicipalityName),
+            Notes = FirstAvailable(o.DeliveryNotes, o.Notes),
             PaymentMethod = o.PaymentMethod ?? "",
             Subtotal = o.Subtotal,
             DeliveryFee = o.DeliveryFee,
@@ -233,9 +377,10 @@ public class OrderService
             CreatedAt = o.CreatedAt.ToLocalTime(),
             Status = o.OrderStatus switch
             {
-                "Confirmed" => OrderStatus.Preparing,
-                "Out for Delivery" => OrderStatus.OutForDelivery,
-                "Completed" => OrderStatus.Delivered,
+                "Accepted" => OrderStatus.Accepted,
+                "Preparing" => OrderStatus.Preparing,
+                "Out for Delivery" or "Shipped" => OrderStatus.OutForDelivery,
+                "Delivered" or "Completed" => OrderStatus.Delivered,
                 "Cancelled" => OrderStatus.Cancelled,
                 _ => OrderStatus.Pending
             },
@@ -250,6 +395,26 @@ public class OrderService
         };
     }
 
+    public void Dispose()
+    {
+        _refreshCts?.Cancel();
+        _refreshCts?.Dispose();
+    }
+
+    private static string FirstAvailable(params string?[] values) =>
+        values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? "";
+
+    private static void PreserveExistingDetails(Order refreshed, Order previous)
+    {
+        refreshed.CustomerName = FirstAvailable(refreshed.CustomerName, previous.CustomerName);
+        refreshed.Email = FirstAvailable(refreshed.Email, previous.Email);
+        refreshed.Phone = FirstAvailable(refreshed.Phone, previous.Phone);
+        refreshed.DeliveryMethod = FirstAvailable(refreshed.DeliveryMethod, previous.DeliveryMethod);
+        refreshed.Address = FirstAvailable(refreshed.Address, previous.Address);
+        refreshed.Municipality = FirstAvailable(refreshed.Municipality, previous.Municipality);
+        refreshed.Notes = FirstAvailable(refreshed.Notes, previous.Notes);
+    }
+
     private class OrderCreatedResult
     {
         public int OrderId { get; set; }
@@ -260,11 +425,19 @@ public class OrderService
         public int Id { get; set; }
         public int UserId { get; set; }
         public string? CustomerName { get; set; }
+        public string? Name { get; set; }
         public string? CustomerEmail { get; set; }
+        public string? Email { get; set; }
         public string? CustomerPhone { get; set; }
+        public string? Phone { get; set; }
         public string? DeliveryMethod { get; set; }
+        public string? DeliveryOption { get; set; }
         public string? DeliveryAddress { get; set; }
+        public string? Address { get; set; }
         public string? Municipality { get; set; }
+        public string? MunicipalityName { get; set; }
+        public string? DeliveryNotes { get; set; }
+        public string? Notes { get; set; }
         public string? PaymentMethod { get; set; }
         public decimal Subtotal { get; set; }
         public decimal DeliveryFee { get; set; }
