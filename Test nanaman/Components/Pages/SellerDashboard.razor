@@ -74,6 +74,14 @@
                 <div>
                     <span class="page-kicker">ORDER MANAGEMENT</span>
                     <h2>Recent Orders</h2>
+
+                    @if (!string.IsNullOrWhiteSpace(orderStatusMessage))
+                    {
+                        <div style="background: #f0f4eb; color: #2d3b22; border: 1px solid #c5d1b8; padding: 0.7rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.88rem;">
+                            @orderStatusMessage
+                        </div>
+                    }
+
                 </div>
 
                 <section class="seller-card" style="background: #ffffff; border: 1px solid #e6e2d6; border-radius: 16px; padding: 1.5rem; margin-top: 1.5rem;">
@@ -249,6 +257,34 @@
                                     </div>
 
                                     <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                        @if (restockingProductId == item.Id)
+                                        {
+                                            <div style="display: inline-flex; align-items: center; gap: 0.35rem; background: #f0f4eb; border: 1px solid #c5d1b8; padding: 0.25rem 0.5rem; border-radius: 999px;">
+                                                <input type="number"
+                                                       min="1"
+                                                       @bind="stockToAdd"
+                                                       style="width: 60px; padding: 0.25rem 0.4rem; border: 1px solid #cbd5c0; border-radius: 999px; font-size: 0.8rem; text-align: center;" />
+                                                <button type="button"
+                                                        disabled="@isUpdatingStock"
+                                                        @onclick="() => ConfirmAddStock(item)"
+                                                        style="background: #2d3b22; color: #ffffff; border: none; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                                    @(isUpdatingStock ? "Saving..." : "✓ Save")
+                                                </button>
+                                                <button type="button"
+                                                        @onclick="CancelAddStock"
+                                                        style="background: transparent; border: none; color: #6b685e; font-size: 0.85rem; font-weight: 700; cursor: pointer; padding: 0 0.25rem;">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <button type="button"
+                                                    @onclick="() => OpenAddStock(item.Id)"
+                                                    style="border: 1px solid #c5d1b8; background: #f0f4eb; color: #2d3b22; padding: 0.45rem 0.85rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600; cursor: pointer;">
+                                                + Add Stock
+                                            </button>
+                                        }
                                         @if (!item.Featured && item.FeaturedRequestStatus == "None")
                                         {
                                             <button type="button"
@@ -287,68 +323,14 @@
             }
             else
             {
-                @foreach (var order in Orders.All.Take(10))
+                var visibleOrders = showAllOrders
+                    ? Orders.All
+                    : Orders.All.Take(InitialVisibleOrders).ToList();
+
+                @foreach (var order in visibleOrders)
                 {
                     <div class="seller-order-entry">
                         <div class="order-row">
-                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid #f0ede4;">
-                                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                                    <span style="font-size: 0.78rem; font-weight: 600; color: #6b685e;">Update Status:</span>
-
-                                    @if (order.Status == OrderStatus.Pending)
-                                    {
-                                        <button type="button"
-                                                disabled="@(updatingOrderId == order.Id)"
-                                                @onclick='() => ChangeOrderStatus(order, "Accepted")'
-                                                style="background: #2d3b22; color: #ffffff; border: none; padding: 0.35rem 0.85rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
-                                            ✓ Accept Order
-                                        </button>
-                                    }
-                                    else if (order.Status == OrderStatus.Accepted)
-                                    {
-                                        <button type="button"
-                                                disabled="@(updatingOrderId == order.Id)"
-                                                @onclick='() => ChangeOrderStatus(order, "Preparing")'
-                                                style="background: #2d3b22; color: #ffffff; border: none; padding: 0.35rem 0.85rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
-                                            📦 Start Preparing
-                                        </button>
-                                    }
-                                    else if (order.Status == OrderStatus.Preparing)
-                                    {
-                                        <button type="button"
-                                                disabled="@(updatingOrderId == order.Id)"
-                                                @onclick='() => ChangeOrderStatus(order, "Out for Delivery")'
-                                                style="background: #2d3b22; color: #ffffff; border: none; padding: 0.35rem 0.85rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
-                                            🚚 Out for Delivery
-                                        </button>
-                                    }
-                                    else if (order.Status == OrderStatus.OutForDelivery)
-                                    {
-                                        <button type="button"
-                                                disabled="@(updatingOrderId == order.Id)"
-                                                @onclick='() => ChangeOrderStatus(order, "Delivered")'
-                                                style="background: #15803d; color: #ffffff; border: none; padding: 0.35rem 0.85rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
-                                            ✅ Mark Delivered
-                                        </button>
-                                    }
-                                </div>
-
-                                <div style="display: flex; align-items: center; gap: 0.45rem;">
-                                    <label style="font-size: 0.78rem; color: #6b685e;">Stage:</label>
-                                    <select value="@order.StatusText"
-                                            disabled="@(updatingOrderId == order.Id)"
-                                            @onchange="e => ChangeOrderStatus(order, e.Value?.ToString())"
-                                            style="padding: 0.3rem 0.65rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.8rem; background: #ffffff; color: #1f2918;">
-                                        <option value="Pending">Pending</option>
-                                        <option value="Accepted">Accepted</option>
-                                        <option value="Preparing">Preparing</option>
-                                        <option value="Out for Delivery">Out for Delivery</option>
-                                        <option value="Delivered">Delivered</option>
-                                        <option value="Cancelled">Cancelled</option>
-                                    </select>
-                                </div>
-                            </div>
-
                             <div>
                                 <strong>Order #@order.Id</strong>
                                 <small>Customer: @order.CustomerName · @order.CreatedAt.ToLocalTime().ToString("g")</small>
@@ -359,6 +341,55 @@
                             <button type="button" class="seller-receipt-button" @onclick="() => DownloadReceipt(order)" disabled="@isDownloadingReceipt">
                                 Download receipt PDF
                             </button>
+                        </div>
+
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid #f0ede4;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <span style="font-size: 0.78rem; font-weight: 600; color: #6b685e;">Order Action:</span>
+
+                                @if (order.Status == OrderStatus.Pending)
+                                {
+                                    <button type="button"
+                                            disabled="@(updatingOrderId == order.Id)"
+                                            @onclick='() => ChangeOrderStatus(order, "Accepted")'
+                                            style="background: #2d3b22; color: #ffffff; border: none; padding: 0.4rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+                                        @(updatingOrderId == order.Id ? "Accepting..." : "✓ Accept Order")
+                                    </button>
+                                }
+                                else if (order.Status == OrderStatus.Accepted)
+                                {
+                                    <button type="button"
+                                            disabled="@(updatingOrderId == order.Id)"
+                                            @onclick='() => ChangeOrderStatus(order, "Preparing")'
+                                            style="background: #2d3b22; color: #ffffff; border: none; padding: 0.4rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+                                        @(updatingOrderId == order.Id ? "Updating..." : "📦 Start Preparing")
+                                    </button>
+                                }
+                                else if (order.Status == OrderStatus.Preparing)
+                                {
+                                    <button type="button"
+                                            disabled="@(updatingOrderId == order.Id)"
+                                            @onclick='() => ChangeOrderStatus(order, "Out for Delivery")'
+                                            style="background: #2d3b22; color: #ffffff; border: none; padding: 0.4rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+                                        @(updatingOrderId == order.Id ? "Updating..." : "🚚 Out for Delivery")
+                                    </button>
+                                }
+                                else if (order.Status == OrderStatus.OutForDelivery)
+                                {
+                                    <button type="button"
+                                            disabled="@(updatingOrderId == order.Id)"
+                                            @onclick='() => ChangeOrderStatus(order, "Delivered")'
+                                            style="background: #15803d; color: #ffffff; border: none; padding: 0.4rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+                                        @(updatingOrderId == order.Id ? "Completing..." : "✅ Mark Delivered")
+                                    </button>
+                                }
+                                else if (order.Status == OrderStatus.Delivered)
+                                {
+                                    <span style="font-size: 0.8rem; font-weight: 600; color: #15803d;">
+                                        ✅ Order Completed
+                                    </span>
+                                }
+                            </div>
                         </div>
 
                         <details class="seller-order-receipt">
@@ -397,6 +428,19 @@
                                 <p class="seller-orders-message">@receiptDownloadError</p>
                             }
                         </details>
+                    </div>
+                }
+
+                @if (Orders.All.Count > InitialVisibleOrders)
+                {
+                    <div style="display: flex; justify-content: center; margin-top: 1rem;">
+                        <button type="button"
+                                @onclick="ToggleShowAllOrders"
+                                style="background: #faf8f2; color: #2d3b22; border: 1px solid #d6d2c4; padding: 0.55rem 1.25rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer;">
+                            @(showAllOrders
+                                ? "▲ Show less"
+                                : $"▼ See more receipts ({Orders.All.Count - InitialVisibleOrders} more)")
+                        </button>
                     </div>
                 }
             }
@@ -459,6 +503,11 @@
     private string productMessage = "";
     private string? updatingOrderId;
     private string orderStatusMessage = "";
+    private const int InitialVisibleOrders = 3;
+    private bool showAllOrders = false;
+    private int? restockingProductId;
+    private int stockToAdd = 10;
+    private bool isUpdatingStock;
 
     private Product newProduct = new()
     {
@@ -488,6 +537,23 @@
     private void HandleStateChanged()
     {
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void ToggleShowAllOrders()
+    {
+        showAllOrders = !showAllOrders;
+    }
+
+    private void OpenAddStock(int productId)
+    {
+        productMessage = "";
+        restockingProductId = productId;
+        stockToAdd = 10;
+    }
+
+    private void CancelAddStock()
+    {
+        restockingProductId = null;
     }
 
     private static string GetPaymentStatus(Order order) => order.PaymentMethod switch
@@ -535,6 +601,32 @@
         finally
         {
             isDownloadingReceipt = false;
+        }
+    }
+
+    private async Task ConfirmAddStock(Product item)
+    {
+        if (Auth.CurrentUser is null) return;
+
+        if (stockToAdd <= 0)
+        {
+            productMessage = "Please enter a stock quantity greater than 0.";
+            return;
+        }
+
+        isUpdatingStock = true;
+        productMessage = "";
+
+        var (success, message) = await Products.AddProductStockAsync(item.Id, Auth.CurrentUser.UserId, stockToAdd);
+
+        isUpdatingStock = false;
+        productMessage = success
+            ? $"Added {stockToAdd} {item.Unit} to '{item.Name}'. New total stock: {item.Stock} {item.Unit}."
+            : message;
+
+        if (success)
+        {
+            restockingProductId = null;
         }
     }
 

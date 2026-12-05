@@ -52,9 +52,6 @@
                     <p class="checkout-download-confirmation">Your receipt has been downloaded.</p>
                 }
                 <p>@orderMessage</p>
-                <a href="/marketplace" class="checkout-primary-btn">
-                    Continue Shopping ↗
-                </a>
                 <div class="checkout-success-actions">
                     <button type="button" class="checkout-primary-btn" style="margin-bottom: 20px;" @onclick="DownloadReceipt" disabled="@isDownloadingReceipt">
                         @(isDownloadingReceipt ? "Preparing invoice..." : "Download Order Invoice")

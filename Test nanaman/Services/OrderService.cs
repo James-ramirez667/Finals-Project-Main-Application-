@@ -201,9 +201,15 @@ public class OrderService : IDisposable
 
     public async Task<(bool Success, string Message)> UpdateOrderStatusAsync(string orderId, string newStatus)
     {
-        if (!int.TryParse(orderId, out int numericId))
+        int numericId = 0;
+
+        if (!int.TryParse(orderId, out numericId))
         {
-            return (false, "Invalid order ID.");
+            var lastSegment = orderId.Split('-').LastOrDefault();
+            if (!int.TryParse(lastSegment, out numericId))
+            {
+                return (false, $"Could not read order number from '{orderId}'.");
+            }
         }
 
         try
@@ -212,7 +218,7 @@ public class OrderService : IDisposable
             if (!response.IsSuccessStatusCode)
             {
                 var err = await response.Content.ReadAsStringAsync();
-                return (false, string.IsNullOrWhiteSpace(err) ? "Could not update order status." : err);
+                return (false, string.IsNullOrWhiteSpace(err) ? $"Server error ({(int)response.StatusCode})." : err);
             }
 
             var localOrder = _orders.FirstOrDefault(o => o.Id == orderId);
@@ -230,7 +236,7 @@ public class OrderService : IDisposable
                 OnChange?.Invoke();
             }
 
-            return (true, $"Order #{orderId} marked as {newStatus}.");
+            return (true, $"Order #{orderId} updated to {newStatus}.");
         }
         catch (Exception ex)
         {

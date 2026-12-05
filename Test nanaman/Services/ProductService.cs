@@ -10,7 +10,23 @@ public class Product
     public string Category { get; set; } = "";
     public decimal Price { get; set; }
     public string Unit { get; set; } = "";
-    public string Emoji { get; set; } = "🌱";
+    private string _emoji = "🌱";
+    public string Emoji
+    {
+        get => string.IsNullOrWhiteSpace(_emoji) || _emoji == "🌱"
+            ? GetCategoryEmoji(Category)
+            : _emoji;
+        set => _emoji = value;
+    }
+
+    private static string GetCategoryEmoji(string? category) => category switch
+    {
+        "Vegetables" => "🥬",
+        "Fruits" => "🥭",
+        "Rice & Grains" => "🌾",
+        "Local Goods" => "🍯",
+        _ => "🌱"
+    };
     public byte[]? Picture { get; set; }
     public string Color { get; set; } = "";
     public string Description { get; set; } = "";
@@ -133,6 +149,51 @@ public class ProductService : IDisposable
             LoadError = $"Could not add product: {ex.Message}";
         }
     }
+
+    public async Task<(bool Success, string Message)> AddProductStockAsync(int productId, int sellerUserId, int quantityToAdd)
+    {
+        if (quantityToAdd <= 0)
+        {
+            return (false, "Enter a stock amount greater than 0.");
+        }
+
+        try
+        {
+            var response = await _http.PutAsJsonAsync($"api/products/{productId}/stock", new
+            {
+                SellerUserId = sellerUserId,
+                QuantityToAdd = quantityToAdd
+            });
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var err = await response.Content.ReadAsStringAsync();
+                return (false, string.IsNullOrWhiteSpace(err)
+                    ? $"Could not add stock (HTTP {(int)response.StatusCode} {response.ReasonPhrase})."
+                    : err);
+            }
+
+            var sellerItem = SellerProducts.FirstOrDefault(p => p.Id == productId);
+            if (sellerItem is not null)
+            {
+                sellerItem.Stock += quantityToAdd;
+            }
+
+            var publicItem = All.FirstOrDefault(p => p.Id == productId);
+            if (publicItem is not null)
+            {
+                publicItem.Stock += quantityToAdd;
+            }
+
+            OnChange?.Invoke();
+            return (true, $"Added +{quantityToAdd} stock.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Connection error: {ex.Message}");
+        }
+    }
+
 
     public async Task ArchiveProductAsync(int id, int sellerUserId)
     {

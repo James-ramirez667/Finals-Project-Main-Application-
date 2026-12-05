@@ -67,6 +67,10 @@
                             <span class="status-badge @order.StatusCss">@order.StatusText</span>
                         </div>
 
+                        <p style="margin: 0.4rem 0 0.65rem; font-size: 0.85rem; color: #5c6b4d; font-weight: 500;">
+                            @order.StatusDescription
+                        </p>
+
                         <div class="order-card-items">
                             <div class="order-emojis">
                                 @foreach (var line in order.Lines.Take(4))

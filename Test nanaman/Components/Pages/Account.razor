@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject AuthService Auth
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <PageTitle>My Account | Fairtax Farmers Mart</PageTitle>
 
@@ -172,6 +173,15 @@
         isUpgradingRole = false;
         roleUpgradeSuccess = success;
         roleMessage = message;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Navigation.Uri.EndsWith("#become-farmer", StringComparison.OrdinalIgnoreCase))
+        {
+            await JS.InvokeVoidAsync("eval", "document.getElementById('become-farmer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });");
+            Navigation.NavigateTo("/account", replace: true);
+        }
     }
 
     private async Task SaveProfile()

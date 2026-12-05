@@ -3,8 +3,8 @@
 @implements IDisposable
 @inject CartService Cart
 @inject NavigationManager Navigation
-@inject Main_Application.Services.ProductService ProductService
-@inject Main_Application.Services.AuthService Auth
+@inject ProductService ProductService
+@inject AuthService Auth
 
 <PageTitle>Marketplace | Fairtax Farmers Mart</PageTitle>
 
@@ -142,13 +142,19 @@
                         @category
                     </button>
                 }
+                @if (Auth.IsLoggedIn && Auth.CurrentUser?.Role == "Farmer / Producer")
+                {
+                    <button type="button"
+                            class="category-chip @(SelectedCategory == "My Listings" ? "selected" : "")"
+                            @onclick='() => SelectCategory("My Listings")'>
+                        🌱 My Listings (@ProductService.All.Count(p => p.SellerUserId == Auth.CurrentUser.UserId))
+                    </button>
+                }
             </div>
 
         </section>
 
-        <!-- PRODUCT LIST -->
         <section class="marketplace-products">
-
             <div class="products-heading">
                 <div>
                     <span class="section-kicker">FRESH PICKS FOR YOU</span>
@@ -169,24 +175,27 @@
                 {
                     <article class="market-product-card">
 
-                        <div class="product-visual" style="@(product.Picture is { Length: > 0 } ? "height: 175px; padding: 0; overflow: hidden; position: relative;" : "")">
-                            <span class="product-tag" style="@(product.Picture is { Length: > 0 } ? "position: absolute; top: 0.75rem; left: 0.75rem; z-index: 2; background: rgba(255, 255, 255, 0.92); color: #1f2918; padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;" : "")">
+                        <div class="product-visual" style="position: relative; height: 175px; background: #eef3ea; display: flex; align-items: center; justify-content: center; overflow: hidden; @(product.Picture is { Length: > 0 } ? "padding: 0;" : "")">
+                            <span style="position: absolute; top: 0.75rem; left: 0.75rem; z-index: 2; background: #ffffff; color: #2d3b22; border: 1px solid #dce3d5; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">
                                 @product.Category
                             </span>
+
                             @if (product.Picture is { Length: > 0 })
                             {
                                 <img src="data:image/jpeg;base64,@Convert.ToBase64String(product.Picture)"
                                      alt="@product.Name"
-                                     style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0;" />
+                                     style="width: 100%; height: 100%; object-fit: cover; display: block;" />
                             }
                             else
                             {
-                                <span class="product-emoji">@product.Emoji</span>
+                                <span class="product-emoji" style="font-size: 3.5rem;">@product.Emoji</span>
                             }
 
                             @if (product.Featured)
                             {
-                                <span class="product-featured" style="@(product.Picture is { Length: > 0 } ? "position: absolute; top: 0.75rem; right: 0.75rem; z-index: 2;" : "")">POPULAR</span>
+                                <span style="position: absolute; top: 0.75rem; right: 0.75rem; z-index: 2; background: #f3c64f; color: #1f2918; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em;">
+                                    POPULAR
+                                </span>
                             }
                         </div>
 
@@ -207,8 +216,20 @@
                             </div>
 
                             <div class="product-stock">
-                                <span class="stock-dot"></span>
-                                Sample stock: @product.Stock @product.Unit
+                                @if (product.Stock > 0)
+                                {
+                                    <span style="width: 8px; height: 8px; border-radius: 50%; background: @(product.Stock <= 5 ? "#d97706" : "#3f6212"); display: inline-block;"></span>
+                                    <span style="color: @(product.Stock <= 5 ? "#b45309" : "#4f5446"); font-weight: 600;">
+                                        Total stock: @product.Stock @product.Unit
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span style="width: 8px; height: 8px; border-radius: 50%; background: #dc2626; display: inline-block;"></span>
+                                    <span style="color: #991b1b; font-weight: 600;">
+                                        Out of stock (0 @product.Unit)
+                                    </span>
+                                }
                             </div>
 
                             <div class="product-seller-name">
@@ -217,14 +238,17 @@
 
                             <div class="product-card-actions">
                                 <div class="quantity-control">
-                                    <button @onclick="() => ChangeQuantity(product.Id, -1)">−</button>
-                                    <span>@GetQuantity(product.Id)</span>
-                                    <button @onclick="() => ChangeQuantity(product.Id, 1)">+</button>
+                                    <button type="button" @onclick="() => DecreaseQty(product.Id)" disabled="@(product.Stock <= 0)">−</button>
+                                    <span>@(product.Stock <= 0 ? 0 : GetQuantity(product.Id))</span>
+                                    <button type="button"
+                                            @onclick="() => IncreaseQty(product)"
+                                            disabled="@(product.Stock <= 0 || GetQuantity(product.Id) >= product.Stock)">
+                                        +
+                                    </button>
                                 </div>
 
-                                <button class="product-add-button"
-                                        @onclick="() => AddToCart(product)">
-                                    + Add
+                                <button class="product-add-button" disabled="@(product.Stock <= 0)" @onclick="() => AddToCart(product)">
+                                    @(product.Stock <= 0 ? "Sold Out" : "+ Add")
                                 </button>
                             </div>
                         </div>
@@ -262,7 +286,6 @@
 
         </section>
 
-        <!-- LOCAL MARKET MESSAGE -->
         <section class="marketplace-bottom">
             <div>
                 <span class="section-kicker">GROWN CLOSE TO HOME</span>
@@ -281,7 +304,6 @@
 
     </main>
 
-    <!-- CART PANEL -->
     @if (ShowCart)
     {
         <div class="cart-overlay" @onclick="ToggleCart">
@@ -381,6 +403,24 @@
         await ProductService.LoadProductsAsync();
     }
 
+    private void IncreaseQty(Product product)
+    {
+        var current = GetQuantity(product.Id);
+        if (current < product.Stock)
+        {
+            Quantities[product.Id] = current + 1;
+        }
+    }
+
+    private void DecreaseQty(int productId)
+    {
+        var current = GetQuantity(productId);
+        if (current > 1)
+        {
+            Quantities[productId] = current - 1;
+        }
+    }
+
     private void HandleProductsChanged()
     {
         _ = InvokeAsync(StateHasChanged);
@@ -402,7 +442,13 @@
     {
         IEnumerable<Product> result = ProductService.All;
 
-        if (SelectedCategory != "All")
+        if (SelectedCategory == "My Listings")
+        {
+            result = Auth.CurrentUser is null
+                ? Enumerable.Empty<Product>()
+                : result.Where(p => p.SellerUserId == Auth.CurrentUser.UserId);
+        }
+        else if (SelectedCategory != "All")
         {
             result = result.Where(p => p.Category == SelectedCategory);
         }
