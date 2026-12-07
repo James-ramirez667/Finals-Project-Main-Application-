@@ -3240,6 +3240,17 @@ a {
         resize: vertical;
     }
 
+    .municipal-field select:hover {
+        border-color: #9aa38c;
+    }
+
+    .municipal-field select:focus {
+        outline: none;
+        border-color: #2d3b22;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(45, 59, 34, 0.12);
+    }
+
 /* ---------- CHOICE CARDS (delivery / payment) ---------- */
 
 .checkout-choice-list {

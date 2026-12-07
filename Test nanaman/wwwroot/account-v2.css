@@ -249,3 +249,51 @@
     .buyer-page .account-save-button,
     .buyer-page .account-signout-button { width: 100%; }
 }
+
+.account-field select {
+    width: 100%;
+    height: 46px;
+    padding: 0 2.5rem 0 0.95rem;
+    border: 1px solid #d6d2c4;
+    border-radius: 10px;
+    background-color: #ffffff;
+    color: #1f2918;
+    font-family: inherit;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234f5446' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.9rem center;
+    background-size: 16px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.account-field select:hover {
+    border-color: #9aa38c;
+}
+
+.account-field select:focus {
+    outline: none;
+    border-color: #2d3b22;
+    box-shadow: 0 0 0 3px rgba(45, 59, 34, 0.12);
+}
+
+.account-field label {
+    display: block;
+    margin-bottom: 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #4f5446;
+}
+
+.account-settings-panel form button[type="submit"],
+.account-settings-panel .save-btn {
+    margin-top: 0.75rem;
+    border-radius: 999px;
+    padding: 0.7rem 1.45rem;
+}

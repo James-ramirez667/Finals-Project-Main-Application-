@@ -69,7 +69,7 @@
 
                     <div class="auth-field">
                         <label for="reg-username">Username</label>
-                        <InputText id="reg-username" @bind-Value="registration.Username" placeholder="e.g., johngrace" />
+                        <InputText id="reg-username" @bind-Value="registration.Username" placeholder="e.g., johngrace01" />
                         <ValidationMessage For="@(() => registration.Username)" />
                     </div>
 
@@ -101,9 +101,12 @@
                     <div class="auth-field">
                         <label>Mobile number</label>
                         <InputText @bind-Value="registration.Phone"
+                                   @oninput="OnPhoneInput"
                                    type="tel"
                                    autocomplete="tel"
-                                   placeholder="09XXXXXXXXX" />
+                                   placeholder="09XXXXXXXXX" 
+                                   maxlength="11"
+                                   inputmode="numeric"/>
                         <ValidationMessage For="@(() => registration.Phone)" />
                     </div>
 
@@ -177,6 +180,12 @@
         showPassword = !showPassword;
     }
 
+    private void OnPhoneInput(ChangeEventArgs e)
+    {
+        var digitsOnly = new string((e.Value?.ToString() ?? "").Where(char.IsDigit).Take(11).ToArray());
+        registration.Phone = digitsOnly;
+    }
+
     private async Task CreateAccount()
     {
         message = "";
@@ -226,9 +235,9 @@
     {
         public string AccountType { get; set; } = "Consumer";
 
-        [Required(ErrorMessage = "Username is required.")]
-        [MinLength(3, ErrorMessage = "Username must be at least 3 characters.")]
-        [RegularExpression("^[a-zA-Z0-9._]+$", ErrorMessage = "Use only letters, numbers, dots, or underscores.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Username is required.")]
+        [System.ComponentModel.DataAnnotations.MinLength(8, ErrorMessage = "Username must be at least 8 characters.")]
+        [System.ComponentModel.DataAnnotations.RegularExpression("^[a-zA-Z0-9._]+$", ErrorMessage = "Use only letters, numbers, dots, or underscores.")]
         public string Username { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.Required(
@@ -244,8 +253,8 @@
         [Main_Application.Services.SupportedEmailAddress]
         public string Email { get; set; } = "";
 
-        [System.ComponentModel.DataAnnotations.Required(
-            ErrorMessage = "Mobile number is required.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Mobile number is required.")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^\d{11}$", ErrorMessage = "Mobile number must contain only numbers (up to 11 digits).")]
         public string Phone { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.Required(

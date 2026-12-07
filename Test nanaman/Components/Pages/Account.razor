@@ -52,13 +52,32 @@
                                 </div>
                                 <div class="account-edit-field">
                                     <label for="profile-mobile">Mobile number</label>
-                                    <InputText id="profile-mobile" @bind-Value="profile.MobileNumber" type="tel" autocomplete="tel" placeholder="09XXXXXXXXX" />
+                                    <InputText id="profile-mobile" @bind-Value="profile.MobileNumber" type="tel" autocomplete="tel" placeholder="09XXXXXXXXX" maxlength="11" inputmode="numeric"/>
                                     <ValidationMessage For="@(() => profile.MobileNumber)" />
                                 </div>
                                 <div class="account-edit-field">
                                     <label for="profile-email">Email address</label>
                                     <input id="profile-email" value="@Auth.CurrentUser.Email" readonly />
                                     <small>Your sign-in email can't be changed here.</small>
+                                </div>
+                                <div class="account-edit-field">
+                                    <label for="acc-address">Default Delivery Address</label>
+                                    <InputText id="acc-address" @bind-Value="profile.DeliveryAddress" placeholder="House/Street, Barangay" />
+                                </div>
+                                <div class="account-field">
+                                    <label for="acc-municipality">Municipality</label>
+                                    <InputSelect id="acc-municipality" @bind-Value="profile.Municipality">
+                                        <option value="">Select municipality...</option>
+                                        <option value="Kalibo">Kalibo</option>
+                                        <option value="Numancia">Numancia</option>
+                                        <option value="Banga">Banga</option>
+                                        <option value="New Washington">New Washington</option>
+                                        <option value="Lezo">Lezo</option>
+                                        <option value="Makato">Makato</option>
+                                        <option value="Malay">Malay</option>
+                                        <option value="Ibajay">Ibajay</option>
+                                        <option value="Other (Aklan)">Other (Aklan)</option>
+                                    </InputSelect>
                                 </div>
                             </div>
 
@@ -161,6 +180,9 @@
         profile.FirstName = Auth.CurrentUser.FirstName;
         profile.LastName = Auth.CurrentUser.LastName;
         profile.MobileNumber = Auth.CurrentUser.MobileNumber;
+        profile.DeliveryAddress = Auth.CurrentUser.DeliveryAddress ?? "";
+        profile.Municipality = Auth.CurrentUser.Municipality ?? "Numancia";
+
     }
 
     private async Task UpgradeToFarmer()
@@ -216,7 +238,12 @@
         public string LastName { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Mobile number is required.")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^\d{11}$", ErrorMessage = "Mobile number must contain only numbers (up to 11 digits).")]
         public string MobileNumber { get; set; } = "";
+
+        public string DeliveryAddress { get; set; } = "";
+
+        public string Municipality { get; set; } = "";
     }
 
     private void SignOut()

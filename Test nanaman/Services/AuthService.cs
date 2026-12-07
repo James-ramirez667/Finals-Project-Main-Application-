@@ -37,12 +37,14 @@ public sealed class SupportedEmailAddressAttribute : ValidationAttribute
 public class UserSession
 {
     public int UserId { get; set; }
+    public string Username { get; set; } = "";
     public string FirstName { get; set; } = "";
     public string LastName { get; set; } = "";
     public string Email { get; set; } = "";
     public string MobileNumber { get; set; } = "";
     public string Role { get; set; } = "";
-    public string Username { get; set; } = "";
+    public string? DeliveryAddress { get; set; }
+    public string? Municipality { get; set; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
@@ -121,7 +123,37 @@ public class AuthService
             return (false, $"Connection failed: {ex.Message}");
         }
     }
+    public async Task SaveDeliveryLocationAsync(string? deliveryAddress, string? municipality)
+    {
+        if (CurrentUser is null || string.IsNullOrWhiteSpace(deliveryAddress))
+            return;
 
+        try
+        {
+            var response = await _http.PutAsJsonAsync($"api/users/{CurrentUser.UserId}/location", new
+            {
+                DeliveryAddress = deliveryAddress.Trim(),
+                Municipality = municipality?.Trim() ?? ""
+            });
+
+            if (response.IsSuccessStatusCode)
+            {
+                CurrentUser.DeliveryAddress = deliveryAddress.Trim();
+                CurrentUser.Municipality = municipality?.Trim() ?? "";
+
+                if (Preferences.Default.ContainsKey(RememberedSessionKey))
+                {
+                    Preferences.Default.Set(RememberedSessionKey, System.Text.Json.JsonSerializer.Serialize(CurrentUser));
+                }
+
+                OnAuthStateChanged?.Invoke();
+            }
+        }
+        catch
+        {
+
+        }
+    }
     public async Task<(bool Success, string ErrorMessage)> LoginAsync(LoginModel model)
     {
         if (string.IsNullOrWhiteSpace(model.Email) || !new SupportedEmailAddressAttribute().IsValid(model.Email))

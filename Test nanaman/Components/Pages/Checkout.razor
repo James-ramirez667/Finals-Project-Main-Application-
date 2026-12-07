@@ -105,7 +105,7 @@
 
                             <div class="checkout-field">
                                 <label>Mobile Number</label>
-                                <input type="tel" @bind="phone" placeholder="09XX XXX XXXX" />
+                                <input type="tel" @oninput="OnCheckoutPhoneInput" value="@phone" placeholder="09XXXXXXXXX" maxlength="11" inputmode="nnumeric" />
                             </div>
                         </div>
                     </section>
@@ -132,13 +132,27 @@
                             </div>
 
                             <div class="checkout-field">
-                                <label>Municipality</label>
-                                <select @bind="municipality">
-                                    <option value="">Select municipality</option>
-                                    @foreach (var rate in DeliveryRates)
-                                    {
-                                        <option value="@rate.Key">@rate.Key (₱@rate.Value.ToString("N2"))</option>
-                                    }
+                                <label for="checkout-municipality">Municipality</label>
+                                <select id="checkout-municipality" @bind="municipality">
+                                    <option value="">Select municipality...</option>
+                                    <option value="Altavas">Altavas</option>
+                                    <option value="Balete">Balete</option>
+                                    <option value="Banga">Banga</option>
+                                    <option value="Batan">Batan</option>
+                                    <option value="Buruanga">Buruanga</option>
+                                    <option value="Ibajay">Ibajay</option>
+                                    <option value="Kalibo">Kalibo</option>
+                                    <option value="Lezo">Lezo</option>
+                                    <option value="Libacao">Libacao</option>
+                                    <option value="Madalag">Madalag</option>
+                                    <option value="Makato">Makato</option>
+                                    <option value="Malay">Malay</option>
+                                    <option value="Malinao">Malinao</option>
+                                    <option value="Nabas">Nabas</option>
+                                    <option value="New Washington">New Washington</option>
+                                    <option value="Numancia">Numancia</option>
+                                    <option value="Tangalan">Tangalan</option>
+                                    <option value="Other (outside Aklan)">Other (outside Aklan)</option>
                                 </select>
                                 @if (deliveryMethod == DeliveryStandard)
                                 {
@@ -407,10 +421,22 @@
             fullName = $"{Auth.CurrentUser.FirstName} {Auth.CurrentUser.LastName}".Trim();
             email = Auth.CurrentUser.Email;
             phone = Auth.CurrentUser.MobileNumber;
+
+            if (!string.IsNullOrWhiteSpace(Auth.CurrentUser.DeliveryAddress))
+                address = Auth.CurrentUser.DeliveryAddress;
+
+            if (!string.IsNullOrWhiteSpace(Auth.CurrentUser.Municipality))
+                municipality = Auth.CurrentUser.Municipality;
         }
 
         Cart.OnChange += HandleCartChanged;
     }
+
+    private void OnCheckoutPhoneInput(ChangeEventArgs e)
+    {
+        phone = new string((e.Value?.ToString() ?? "").Where(char.IsDigit).Take(11).ToArray());
+    }
+
 
     private void HandleCartChanged()
     {
@@ -484,6 +510,13 @@
 
             if (result.Success && result.SavedOrder is not null)
             {
+                if (needsAddress &&
+                    string.IsNullOrWhiteSpace(Auth.CurrentUser.DeliveryAddress) &&
+                    !string.IsNullOrWhiteSpace(address))
+                {
+                    await Auth.SaveDeliveryLocationAsync(address, municipality);
+                }
+
                 completedOrder = result.SavedOrder;
                 receiptDownloaded = false;
                 receiptDownloadMessage = "";
@@ -501,7 +534,7 @@
         }
     }
 
-private async Task DownloadReceipt()
+    private async Task DownloadReceipt()
     {
         if (completedOrder is null)
         {
@@ -538,3 +571,4 @@ private async Task DownloadReceipt()
         Cart.OnChange -= HandleCartChanged;
     }
 }
+
