@@ -18,6 +18,7 @@ public class OrderLine
     public int ProductId { get; set; }
     public string Name { get; set; } = "";
     public string Emoji { get; set; } = "🌱";
+    public byte[]? Picture { get; set; }
     public decimal Price { get; set; }
     public string Unit { get; set; } = "";
     public int Quantity { get; set; }

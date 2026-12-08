@@ -40,7 +40,16 @@
                     {
                         <span class="product-featured">POPULAR</span>
                     }
-                    <span class="pd-emoji">@product.Emoji</span>
+                    @if (product.Picture is { Length: > 0 })
+                    {
+                        <img src="data:image/jpeg;base64,@Convert.ToBase64String(product.Picture)"
+                             alt="@product.Name"
+                             style="width: 100%; height: 100%; object-fit: cover; border-radius: 16px; display: block;" />
+                    }
+                    else
+                    {
+                        <span>@product.Emoji</span>
+                    }
                 </div>
 
                 <div class="pd-info">
@@ -122,7 +131,16 @@
                             <article class="market-product-card">
                                 <a class="product-image @item.Color" href="/product/@item.Id">
                                     <span class="product-category-label">@item.Category</span>
-                                    <span class="product-emoji">@item.Emoji</span>
+                                    @if (item.Picture is { Length: > 0 })
+                                    {
+                                        <img src="data:image/jpeg;base64,@Convert.ToBase64String(item.Picture)"
+                                             alt="@item.Name"
+                                             style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+                                    }
+                                    else
+                                    {
+                                        <span class="product-emoji">@item.Emoji</span>
+                                    }
                                 </a>
                                 <div class="product-details">
                                     <div class="product-seller">

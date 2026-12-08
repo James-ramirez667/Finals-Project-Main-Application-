@@ -1,0 +1,651 @@
+﻿@page "/seller/workspace"
+@layout Main_Application.Components.Layout.SellerLayout
+@using Main_Application.Services
+@implements IDisposable
+@inject AuthService Auth
+@inject NavigationManager Navigation
+@inject ProductService Products
+@inject OrderService Orders
+@inject ReceiptPdfService ReceiptPdf
+@inject IJSRuntime JS
+
+<PageTitle>SAP Filter Workspace | Fairtax Seller Portal</PageTitle>
+
+<div class="dashboard-page">
+
+    <header class="dashboard-header">
+        <div>
+            <a href="/seller"
+               style="display: inline-flex; align-items: center; gap: 0.4rem; color: #4f5446; text-decoration: none; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.65rem; padding: 0.35rem 0.85rem; border: 1px solid #d6d2c4; border-radius: 999px; background: #ffffff;">
+                ← Back to Seller Dashboard
+            </a>
+            <span class="page-kicker" style="display: block;">OPERATIONS &amp; QUERY WORKSPACE</span>
+            <h1>Seller Filter Workspace</h1>
+            <p>Filter produce inventory and customer orders</p>
+        </div>
+
+        <!-- VIEW MODE SWITCHER -->
+        <div style="display: inline-flex; background: #efece2; padding: 0.3rem; border-radius: 999px; gap: 0.25rem;">
+            <button type="button"
+                    @onclick='() => SwitchTab("products")'
+                    style="border: none; padding: 0.5rem 1.15rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; background: @(activeTab == "products" ? "#2d3b22" : "transparent"); color: @(activeTab == "products" ? "#ffffff" : "#4f5446");">
+                🥬 Produce Inventory (@Products.SellerProducts.Count)
+            </button>
+            <button type="button"
+                    @onclick='() => SwitchTab("orders")'
+                    style="border: none; padding: 0.5rem 1.15rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; background: @(activeTab == "orders" ? "#2d3b22" : "transparent"); color: @(activeTab == "orders" ? "#ffffff" : "#4f5446");">
+                📦 Customer Orders (@Orders.All.Count)
+            </button>
+        </div>
+    </header>
+
+    <!-- SAP FIORI-STYLE MULTI-CRITERIA FILTER BAR -->
+    <section style="background: #ffffff; border: 1px solid #dcd6c6; border-radius: 16px; box-shadow: 0 2px 10px rgba(31, 41, 24, 0.04); margin-bottom: 1.5rem; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1.25rem; background: #f8f6ef; border-bottom: 1px solid #e6e2d6; flex-wrap: wrap; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.6rem;">
+                <span style="font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2d3b22;">
+                    FILTER BAR · @(activeTab == "products" ? "PRODUCE INVENTORY" : "CUSTOMER ORDERS")
+                </span>
+                @if (ActiveFilterCount > 0)
+                {
+                    <span style="background: #2d3b22; color: #ffffff; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 999px;">
+                        @ActiveFilterCount active
+                    </span>
+                }
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <button type="button"
+                        @onclick="() => isFilterExpanded = !isFilterExpanded"
+                        style="background: transparent; border: 1px solid #d6d2c4; color: #2d3b22; padding: 0.35rem 0.85rem; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+                    @(isFilterExpanded ? "▲ Hide Filter Bar" : "▼ Expand Filter Bar")
+                </button>
+                <button type="button"
+                        @onclick="ClearFilters"
+                        style="background: #ffffff; border: 1px solid #d6d2c4; color: #6b685e; padding: 0.35rem 0.85rem; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">
+                    Clear
+                </button>
+                <button type="button"
+                        @onclick="ApplyFilters"
+                        style="background: #2d3b22; border: none; color: #ffffff; padding: 0.38rem 1.15rem; border-radius: 8px; font-size: 0.8rem; font-weight: 700; cursor: pointer;">
+                    Go
+                </button>
+            </div>
+        </div>
+
+        @if (isFilterExpanded)
+        {
+            <div style="padding: 1.15rem 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 1rem;">
+                <!-- SEARCH -->
+                <div>
+                    <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                        Search Keyword
+                    </label>
+                    <input type="text"
+                           @bind="draftSearch"
+                           @bind:event="oninput"
+                           placeholder="@(activeTab == "products" ? "Name, location..." : "Order #, customer, item...")"
+                           style="width: 100%; height: 38px; padding: 0 0.75rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.88rem; background: #fbf8ee;" />
+                </div>
+
+                @if (activeTab == "products")
+                {
+                    <div>
+                        <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                            Category
+                        </label>
+                        <select @bind="draftCategory"
+                                style="width: 100%; height: 38px; padding: 0 0.7rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.88rem; background: #fbf8ee;">
+                            <option value="All">All Categories</option>
+                            <option value="Vegetables">Vegetables</option>
+                            <option value="Fruits">Fruits</option>
+                            <option value="Rice & Grains">Rice &amp; Grains</option>
+                            <option value="Local Goods">Local Goods</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                            Stock Level
+                        </label>
+                        <select @bind="draftStockStatus"
+                                style="width: 100%; height: 38px; padding: 0 0.7rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.88rem; background: #fbf8ee;">
+                            <option value="All">All Stock Levels</option>
+                            <option value="InStock">In Stock (&gt; 5)</option>
+                            <option value="LowStock">Low Stock (1 – 5)</option>
+                            <option value="OutOfStock">Out of Stock (0)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                            Featured Status
+                        </label>
+                        <select @bind="draftFeaturedStatus"
+                                style="width: 100%; height: 38px; padding: 0 0.7rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.88rem; background: #fbf8ee;">
+                            <option value="All">All Listings</option>
+                            <option value="Featured">Popular / Featured</option>
+                            <option value="Pending">Pending Approval</option>
+                            <option value="Standard">Standard Listing</option>
+                        </select>
+                    </div>
+                }
+                else
+                {
+                    <div>
+                        <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                            Order Stage
+                        </label>
+                        <select @bind="draftOrderStatus"
+                                style="width: 100%; height: 38px; padding: 0 0.7rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.88rem; background: #fbf8ee;">
+                            <option value="All">All Stages</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Accepted">Accepted</option>
+                            <option value="Preparing">Preparing</option>
+                            <option value="Out for Delivery">Out for Delivery</option>
+                            <option value="Delivered">Delivered</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                            Delivery Method
+                        </label>
+                        <select @bind="draftDeliveryMethod"
+                                style="width: 100%; height: 38px; padding: 0 0.7rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.88rem; background: #fbf8ee;">
+                            <option value="All">All Methods</option>
+                            <option value="Standard Delivery">Standard Delivery</option>
+                            <option value="Self Pickup">Self Pickup</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                            Payment Method
+                        </label>
+                        <select @bind="draftPaymentMethod"
+                                style="width: 100%; height: 38px; padding: 0 0.7rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.88rem; background: #fbf8ee;">
+                            <option value="All">All Payments</option>
+                            <option value="Cash on Delivery">Cash on Delivery</option>
+                            <option value="GCash">GCash</option>
+                            <option value="Maya">Maya</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                        </select>
+                    </div>
+                }
+
+                <!-- MIN / MAX AMOUNT -->
+                <div>
+                    <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                        @(activeTab == "products" ? "Price Range (₱)" : "Order Total (₱)")
+                    </label>
+                    <div style="display: flex; align-items: center; gap: 0.35rem;">
+                        <input type="number" min="0" @bind="draftMinAmount" placeholder="Min"
+                               style="width: 100%; height: 38px; padding: 0 0.6rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.85rem; background: #fbf8ee;" />
+                        <span style="color: #6b685e;">–</span>
+                        <input type="number" min="0" @bind="draftMaxAmount" placeholder="Max"
+                               style="width: 100%; height: 38px; padding: 0 0.6rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.85rem; background: #fbf8ee;" />
+                    </div>
+                </div>
+
+                <!-- SORT BY -->
+                <div>
+                    <label style="display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5c6b4d; margin-bottom: 0.35rem;">
+                        Sort By
+                    </label>
+                    <select @bind="draftSortBy"
+                            style="width: 100%; height: 38px; padding: 0 0.7rem; border: 1px solid #d6d2c4; border-radius: 8px; font-size: 0.88rem; background: #fbf8ee;">
+                        @if (activeTab == "products")
+                        {
+                            <option value="Newest">Newest First</option>
+                            <option value="NameAsc">Name (A – Z)</option>
+                            <option value="StockAsc">Stock (Lowest First)</option>
+                            <option value="StockDesc">Stock (Highest First)</option>
+                            <option value="PriceAsc">Price (Low to High)</option>
+                            <option value="PriceDesc">Price (High to Low)</option>
+                        }
+                        else
+                        {
+                            <option value="Newest">Date (Newest First)</option>
+                            <option value="Oldest">Date (Oldest First)</option>
+                            <option value="TotalDesc">Total (Highest First)</option>
+                            <option value="TotalAsc">Total (Lowest First)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        }
+
+        <!-- ACTIVE FILTER PILLS -->
+        @if (ActiveFilterCount > 0)
+        {
+            <div style="padding: 0.65rem 1.25rem; background: #fcfbf7; border-top: 1px solid #efece2; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <span style="font-size: 0.76rem; font-weight: 600; color: #6b685e;">Active criteria:</span>
+                @foreach (var chip in GetActiveFilterChips())
+                {
+                    <span style="background: #eef3ea; color: #2d3b22; border: 1px solid #c5d1b8; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600;">
+                        @chip
+                    </span>
+                }
+            </div>
+        }
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(workspaceMessage))
+    {
+        <div style="background: #f0f4eb; color: #2d3b22; border: 1px solid #c5d1b8; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.88rem;">
+            @workspaceMessage
+        </div>
+    }
+
+    <!-- RESULTS TABLE PANEL -->
+    @if (activeTab == "products")
+    {
+        var filteredProducts = FilteredProducts.ToList();
+
+        <section class="dashboard-panel">
+            <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                <div>
+                    <span class="panel-kicker">FILTERED RESULTS</span>
+                    <h2>Produce Listings (@filteredProducts.Count)</h2>
+                </div>
+                <a href="/seller" style="font-size: 0.85rem; font-weight: 600; color: #2d3b22; text-decoration: none;">
+                    + Add New Produce on Dashboard →
+                </a>
+            </div>
+
+            @if (filteredProducts.Count == 0)
+            {
+                <p style="padding: 1.5rem 0; color: #6b685e;">No produce listings match your current SAP filter criteria.</p>
+            }
+            else
+            {
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid #e6e2d6; text-align: left; color: #5c6b4d; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                                <th style="padding: 0.75rem 0.6rem;">Produce</th>
+                                <th style="padding: 0.75rem 0.6rem;">Category</th>
+                                <th style="padding: 0.75rem 0.6rem;">Price</th>
+                                <th style="padding: 0.75rem 0.6rem;">Stock</th>
+                                <th style="padding: 0.75rem 0.6rem;">Badge</th>
+                                <th style="padding: 0.75rem 0.6rem;">Quick Restock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in filteredProducts)
+                            {
+                                <tr style="border-bottom: 1px solid #f0ede4;">
+                                    <td style="padding: 0.85rem 0.6rem;">
+                                        <div style="display: flex; align-items: center; gap: 0.65rem;">
+                                            @if (item.Picture is { Length: > 0 })
+                                            {
+                                                <img src="data:image/jpeg;base64,@Convert.ToBase64String(item.Picture)"
+                                                     alt="@item.Name"
+                                                     style="width: 42px; height: 42px; border-radius: 8px; object-fit: cover; flex-shrink: 0;" />
+                                            }
+                                            else
+                                            {
+                                                <span style="width: 42px; height: 42px; border-radius: 8px; background: #eef3ea; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0;">
+                                                    @item.Emoji
+                                                </span>
+                                            }
+                                            <div>
+                                                <strong>@item.Name</strong>
+                                                <small style="display: block; color: #6b685e;">📍 @item.Location</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td style="padding: 0.85rem 0.6rem;">@item.Category</td>
+                                    <td style="padding: 0.85rem 0.6rem; font-weight: 600;">₱@item.Price.ToString("N2") / @item.Unit</td>
+                                    <td style="padding: 0.85rem 0.6rem;">
+                                        <span style="padding: 0.22rem 0.65rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: @(item.Stock <= 0 ? "#fee2e2" : item.Stock <= 5 ? "#fef3c7" : "#dcfce7"); color: @(item.Stock <= 0 ? "#991b1b" : item.Stock <= 5 ? "#92400e" : "#166534");">
+                                            @item.Stock @item.Unit
+                                        </span>
+                                    </td>
+                                    <td style="padding: 0.85rem 0.6rem; font-size: 0.82rem;">
+                                        @(item.Featured ? "⭐ Popular" : item.FeaturedRequestStatus == "Pending" ? "⏳ Pending" : "Standard")
+                                    </td>
+                                    <td style="padding: 0.85rem 0.6rem;">
+                                        <button type="button"
+                                                disabled="@isBusy"
+                                                @onclick="() => QuickRestock(item, 10)"
+                                                style="background: #f0f4eb; color: #2d3b22; border: 1px solid #c5d1b8; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                            +10 @item.Unit
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        var filteredOrders = FilteredOrders.ToList();
+
+        <section class="dashboard-panel">
+            <div class="panel-header">
+                <span class="panel-kicker">FILTERED RESULTS</span>
+                <h2>Customer Orders (@filteredOrders.Count)</h2>
+            </div>
+
+            @if (filteredOrders.Count == 0)
+            {
+                <p style="padding: 1.5rem 0; color: #6b685e;">No customer orders match your current SAP filter criteria.</p>
+            }
+            else
+            {
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid #e6e2d6; text-align: left; color: #5c6b4d; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                                <th style="padding: 0.75rem 0.6rem;">Order #</th>
+                                <th style="padding: 0.75rem 0.6rem;">Customer</th>
+                                <th style="padding: 0.75rem 0.6rem;">Fulfillment &amp; Payment</th>
+                                <th style="padding: 0.75rem 0.6rem;">Total</th>
+                                <th style="padding: 0.75rem 0.6rem;">Status</th>
+                                <th style="padding: 0.75rem 0.6rem;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in filteredOrders)
+                            {
+                                <tr style="border-bottom: 1px solid #f0ede4;">
+                                    <td style="padding: 0.85rem 0.6rem;">
+                                        <strong>#@order.Id</strong><br />
+                                        <small style="color: #6b685e;">@order.CreatedAt.ToLocalTime().ToString("g")</small>
+                                    </td>
+                                    <td style="padding: 0.85rem 0.6rem;">
+                                        <strong>@order.CustomerName</strong><br />
+                                        <small style="color: #6b685e;">@order.Phone</small>
+                                    </td>
+                                    <td style="padding: 0.85rem 0.6rem; font-size: 0.84rem;">
+                                        @order.DeliveryMethod · @order.PaymentMethod
+                                    </td>
+                                    <td style="padding: 0.85rem 0.6rem; font-weight: 700;">₱@order.Total.ToString("N2")</td>
+                                    <td style="padding: 0.85rem 0.6rem;">
+                                        <span class="status @order.StatusCss">@order.StatusText</span>
+                                    </td>
+                                    <td style="padding: 0.85rem 0.6rem;">
+                                        <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                                            @if (order.Status == OrderStatus.Pending)
+                                            {
+                                                <button type="button" disabled="@isBusy" @onclick='() => AdvanceOrder(order, "Accepted")'
+                                                        style="background: #2d3b22; color: #fff; border: none; padding: 0.32rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                                    ✓ Accept
+                                                </button>
+                                            }
+                                            else if (order.Status == OrderStatus.Accepted)
+                                            {
+                                                <button type="button" disabled="@isBusy" @onclick='() => AdvanceOrder(order, "Preparing")'
+                                                        style="background: #2d3b22; color: #fff; border: none; padding: 0.32rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                                    📦 Prepare
+                                                </button>
+                                            }
+                                            else if (order.Status == OrderStatus.Preparing)
+                                            {
+                                                <button type="button" disabled="@isBusy" @onclick='() => AdvanceOrder(order, "Out for Delivery")'
+                                                        style="background: #2d3b22; color: #fff; border: none; padding: 0.32rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                                    🚚 Ship
+                                                </button>
+                                            }
+                                            else if (order.Status == OrderStatus.OutForDelivery)
+                                            {
+                                                <button type="button" disabled="@isBusy" @onclick='() => AdvanceOrder(order, "Delivered")'
+                                                        style="background: #15803d; color: #fff; border: none; padding: 0.32rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                                    ✅ Deliver
+                                                </button>
+                                            }
+
+                                            <button type="button" disabled="@isBusy" @onclick="() => DownloadReceipt(order)"
+                                                    style="background: #ffffff; color: #2d3b22; border: 1px solid #d6d2c4; padding: 0.32rem 0.7rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;">
+                                                PDF
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+
+    <footer class="dashboard-footer">
+        <span>FAIRTAX FARMERS MART · ROOTED IN AKLAN</span>
+    </footer>
+
+</div>
+
+@code {
+    private string activeTab = "products";
+    private bool isFilterExpanded = true;
+    private bool isBusy;
+    private string workspaceMessage = "";
+
+    private string draftSearch = "";
+    private string draftCategory = "All";
+    private string draftStockStatus = "All";
+    private string draftFeaturedStatus = "All";
+    private string draftOrderStatus = "All";
+    private string draftDeliveryMethod = "All";
+    private string draftPaymentMethod = "All";
+    private decimal? draftMinAmount;
+    private decimal? draftMaxAmount;
+    private string draftSortBy = "Newest";
+
+    private string appliedSearch = "";
+    private string appliedCategory = "All";
+    private string appliedStockStatus = "All";
+    private string appliedFeaturedStatus = "All";
+    private string appliedOrderStatus = "All";
+    private string appliedDeliveryMethod = "All";
+    private string appliedPaymentMethod = "All";
+    private decimal? appliedMinAmount;
+    private decimal? appliedMaxAmount;
+    private string appliedSortBy = "Newest";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsLoggedIn || Auth.CurrentUser is null || Auth.CurrentUser.Role != "Farmer / Producer")
+        {
+            Navigation.NavigateTo("/login", replace: true);
+            return;
+        }
+
+        Products.OnChange += HandleStateChanged;
+        Orders.OnChange += HandleStateChanged;
+
+        await Products.LoadSellerProductsAsync(Auth.CurrentUser.UserId);
+        await Orders.LoadSellerOrdersAsync(Auth.CurrentUser.UserId);
+    }
+
+    private void HandleStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void SwitchTab(string tab)
+    {
+        activeTab = tab;
+        workspaceMessage = "";
+        ClearFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        appliedSearch = draftSearch.Trim();
+        appliedCategory = draftCategory;
+        appliedStockStatus = draftStockStatus;
+        appliedFeaturedStatus = draftFeaturedStatus;
+        appliedOrderStatus = draftOrderStatus;
+        appliedDeliveryMethod = draftDeliveryMethod;
+        appliedPaymentMethod = draftPaymentMethod;
+        appliedMinAmount = draftMinAmount;
+        appliedMaxAmount = draftMaxAmount;
+        appliedSortBy = draftSortBy;
+    }
+
+    private void ClearFilters()
+    {
+        draftSearch = appliedSearch = "";
+        draftCategory = appliedCategory = "All";
+        draftStockStatus = appliedStockStatus = "All";
+        draftFeaturedStatus = appliedFeaturedStatus = "All";
+        draftOrderStatus = appliedOrderStatus = "All";
+        draftDeliveryMethod = appliedDeliveryMethod = "All";
+        draftPaymentMethod = appliedPaymentMethod = "All";
+        draftMinAmount = appliedMinAmount = null;
+        draftMaxAmount = appliedMaxAmount = null;
+        draftSortBy = appliedSortBy = "Newest";
+    }
+
+    private int ActiveFilterCount => GetActiveFilterChips().Count;
+
+    private List<string> GetActiveFilterChips()
+    {
+        var chips = new List<string>();
+        if (!string.IsNullOrWhiteSpace(appliedSearch)) chips.Add($"Search: \"{appliedSearch}\"");
+
+        if (activeTab == "products")
+        {
+            if (appliedCategory != "All") chips.Add($"Category: {appliedCategory}");
+            if (appliedStockStatus != "All") chips.Add($"Stock: {appliedStockStatus}");
+            if (appliedFeaturedStatus != "All") chips.Add($"Badge: {appliedFeaturedStatus}");
+        }
+        else
+        {
+            if (appliedOrderStatus != "All") chips.Add($"Stage: {appliedOrderStatus}");
+            if (appliedDeliveryMethod != "All") chips.Add($"Delivery: {appliedDeliveryMethod}");
+            if (appliedPaymentMethod != "All") chips.Add($"Payment: {appliedPaymentMethod}");
+        }
+
+        if (appliedMinAmount.HasValue) chips.Add($"Min ₱{appliedMinAmount:N0}");
+        if (appliedMaxAmount.HasValue) chips.Add($"Max ₱{appliedMaxAmount:N0}");
+        return chips;
+    }
+
+    private IEnumerable<Product> FilteredProducts
+    {
+        get
+        {
+            IEnumerable<Product> query = Products.SellerProducts;
+
+            if (!string.IsNullOrWhiteSpace(appliedSearch))
+                query = query.Where(p =>
+                    p.Name.Contains(appliedSearch, StringComparison.OrdinalIgnoreCase) ||
+                    p.Location.Contains(appliedSearch, StringComparison.OrdinalIgnoreCase));
+
+            if (appliedCategory != "All")
+                query = query.Where(p => p.Category.Equals(appliedCategory, StringComparison.OrdinalIgnoreCase));
+
+            query = appliedStockStatus switch
+            {
+                "InStock" => query.Where(p => p.Stock > 5),
+                "LowStock" => query.Where(p => p.Stock is >= 1 and <= 5),
+                "OutOfStock" => query.Where(p => p.Stock <= 0),
+                _ => query
+            };
+
+            query = appliedFeaturedStatus switch
+            {
+                "Featured" => query.Where(p => p.Featured),
+                "Pending" => query.Where(p => p.FeaturedRequestStatus == "Pending"),
+                "Standard" => query.Where(p => !p.Featured && p.FeaturedRequestStatus != "Pending"),
+                _ => query
+            };
+
+            if (appliedMinAmount.HasValue) query = query.Where(p => p.Price >= appliedMinAmount.Value);
+            if (appliedMaxAmount.HasValue) query = query.Where(p => p.Price <= appliedMaxAmount.Value);
+
+            return appliedSortBy switch
+            {
+                "NameAsc" => query.OrderBy(p => p.Name),
+                "StockAsc" => query.OrderBy(p => p.Stock),
+                "StockDesc" => query.OrderByDescending(p => p.Stock),
+                "PriceAsc" => query.OrderBy(p => p.Price),
+                "PriceDesc" => query.OrderByDescending(p => p.Price),
+                _ => query.OrderByDescending(p => p.Id)
+            };
+        }
+    }
+
+    private IEnumerable<Order> FilteredOrders
+    {
+        get
+        {
+            IEnumerable<Order> query = Orders.All;
+
+            if (!string.IsNullOrWhiteSpace(appliedSearch))
+                query = query.Where(o =>
+                    o.Id.Contains(appliedSearch, StringComparison.OrdinalIgnoreCase) ||
+                    o.CustomerName.Contains(appliedSearch, StringComparison.OrdinalIgnoreCase) ||
+                    o.Lines.Any(l => l.Name.Contains(appliedSearch, StringComparison.OrdinalIgnoreCase)));
+
+            if (appliedOrderStatus != "All")
+                query = query.Where(o => o.StatusText.Equals(appliedOrderStatus, StringComparison.OrdinalIgnoreCase));
+
+            if (appliedDeliveryMethod != "All")
+                query = query.Where(o => o.DeliveryMethod.Equals(appliedDeliveryMethod, StringComparison.OrdinalIgnoreCase));
+
+            if (appliedPaymentMethod != "All")
+                query = query.Where(o => o.PaymentMethod.Equals(appliedPaymentMethod, StringComparison.OrdinalIgnoreCase));
+
+            if (appliedMinAmount.HasValue) query = query.Where(o => o.Total >= appliedMinAmount.Value);
+            if (appliedMaxAmount.HasValue) query = query.Where(o => o.Total <= appliedMaxAmount.Value);
+
+            return appliedSortBy switch
+            {
+                "Oldest" => query.OrderBy(o => o.CreatedAt),
+                "TotalDesc" => query.OrderByDescending(o => o.Total),
+                "TotalAsc" => query.OrderBy(o => o.Total),
+                _ => query.OrderByDescending(o => o.CreatedAt)
+            };
+        }
+    }
+
+    private async Task QuickRestock(Product item, int amount)
+    {
+        if (Auth.CurrentUser is null) return;
+        isBusy = true;
+        var (success, message) = await Products.AddProductStockAsync(item.Id, Auth.CurrentUser.UserId, amount);
+        workspaceMessage = success ? $"Added +{amount} {item.Unit} to '{item.Name}'." : message;
+        isBusy = false;
+    }
+
+    private async Task AdvanceOrder(Order order, string nextStatus)
+    {
+        isBusy = true;
+        var (_, message) = await Orders.UpdateOrderStatusAsync(order.Id, nextStatus);
+        workspaceMessage = message;
+        isBusy = false;
+    }
+
+    private async Task DownloadReceipt(Order order)
+    {
+        isBusy = true;
+        try
+        {
+            var pdf = ReceiptPdf.Generate(order);
+            var safeOrderId = string.Concat(order.Id.Where(c => char.IsLetterOrDigit(c) || c == '-'));
+            await JS.InvokeVoidAsync("fairtaxReceipt.downloadPdf", Convert.ToBase64String(pdf), $"Fairtax-Receipt-{safeOrderId}.pdf");
+        }
+        catch (JSException)
+        {
+            workspaceMessage = "The PDF could not be downloaded. Please try again.";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Products.OnChange -= HandleStateChanged;
+        Orders.OnChange -= HandleStateChanged;
+    }
+}
+

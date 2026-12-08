@@ -24,14 +24,16 @@
             <h1>Good morning, @(Auth.CurrentUser?.FirstName ?? "Farmer")!</h1>
             <p>Here's what's happening with your farm today.</p>
         </div>
-        <div>
-            <span class="page-kicker">SELLER OVERVIEW</span>
-            <h1>Good morning, @(Auth.CurrentUser?.FirstName ?? "Farmer")!</h1>
-            <p>Here's what's happening with your farm today.</p>
-        </div>
 
-        <div class="dashboard-date">
-            <span>✳</span> Fairtax Seller Portal
+        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+            <a href="/seller/workspace"
+               style="display: inline-flex; align-items: center; gap: 0.45rem; background: #2d3b22; color: #ffffff; text-decoration: none; padding: 0.6rem 1.15rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600;">
+                🔍 Seller Filter Workspace ↗
+            </a>
+
+            <div class="dashboard-date">
+                <span>✳</span> Fairtax Seller Portal
+            </div>
         </div>
     </header>
 

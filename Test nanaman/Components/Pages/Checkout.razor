@@ -291,7 +291,17 @@
                         @foreach (var item in Cart.Items)
                         {
                             <div class="checkout-product">
-                                <div class="checkout-product-image">@item.Emoji</div>
+                                @if (item.Picture is { Length: > 0 })
+                                {
+                                    <img src="data:image/jpeg;base64,@Convert.ToBase64String(item.Picture)"
+                                         alt="@item.Name"
+                                         style="width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0;" />
+                                }
+                                else
+                                {
+                                    <span class="checkout-product-image">@item.Emoji</span>
+                                }
+
                                 <div class="checkout-product-info">
                                     <strong>@item.Name</strong>
                                     <small>@item.Quantity × ₱@item.Price.ToString("N2") / @item.Unit</small>

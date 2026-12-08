@@ -4,6 +4,7 @@
 @inject OrderService Orders
 @inject AuthService Auth
 @inject NavigationManager Navigation
+@inject ProductService Products
 
 <PageTitle>Order @OrderId | Fairtax Farmers Mart</PageTitle>
 
@@ -64,6 +65,10 @@
                     <span class="status-badge @order.StatusCss">@order.StatusText</span>
                 </div>
 
+                <p style="margin: 0.5rem 0 0.85rem; font-size: 0.9rem; color: #5c6b4d; font-weight: 500;">
+                    @order.StatusDescription
+                </p>
+
                 @if (order.Status == OrderStatus.Cancelled)
                 {
                     <div class="order-cancelled">This order was cancelled.</div>
@@ -91,13 +96,6 @@
                     @if (order.Status == OrderStatus.Pending)
                     {
                         <button class="buyer-btn buyer-btn-danger" @onclick="Cancel">Cancel order</button>
-                    }
-
-                    @if (order.Status != OrderStatus.Delivered && order.Status != OrderStatus.Cancelled)
-                    {
-                        <button class="buyer-btn buyer-btn-ghost" @onclick="Advance">
-                            Demo: next status →
-                        </button>
                     }
                 </div>
             </section>
@@ -189,7 +187,21 @@
                         @foreach (var line in order.Lines)
                         {
                             <div class="checkout-product">
-                                <div class="checkout-product-image">@line.Emoji</div>
+                                @{
+                                    var matchedProduct = Products.All.FirstOrDefault(p => p.Id == line.ProductId)
+                                    ?? Products.All.FirstOrDefault(p => p.Name.Equals(line.Name, StringComparison.OrdinalIgnoreCase));
+                                    var linePic = line.Picture ?? matchedProduct?.Picture;
+                                }
+                                @if (linePic is { Length: > 0 })
+                                {
+                                    <img src="data:image/jpeg;base64,@Convert.ToBase64String(linePic)"
+                                         alt="@line.Name"
+                                         style="width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex-shrink: 0;" />
+                                }
+                                else
+                                {
+                                    <span class="checkout-product-image">@line.Emoji</span>
+                                }
                                 <div class="checkout-product-info">
                                     <strong>@line.Name</strong>
                                     <small>@line.Quantity × ₱@line.Price.ToString("N2") / @line.Unit</small>
@@ -240,9 +252,10 @@
     private (string Label, string Icon)[] steps => new[]
     {
         ("Order placed", "🧾"),
+        ("Accepted", "✓"),
         ("Preparing", "🥬"),
         (order is { IsPickup: true } ? "Ready for pickup" : "Out for delivery",
-         order is { IsPickup: true } ? "🧺" : "🚚"),
+        order is { IsPickup: true } ? "🧺" : "🚚"),
         (order is { IsPickup: true } ? "Picked up" : "Delivered", "🏠")
     };
 
@@ -267,6 +280,7 @@
 
     private async Task LoadOrder()
     {
+        await Products.LoadProductsAsync();
         order = Orders.Get(OrderId);
         orderLoadError = null;
         if (order is not null || Auth.CurrentUser is null)

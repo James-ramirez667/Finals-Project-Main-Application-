@@ -2616,6 +2616,33 @@ a {
     gap: 5px;
 }
 
+    .cart-item .quantity-control {
+        border-radius: 10px;
+        background: #f1ead6;
+        border: 1px solid #ded6c1;
+    }
+
+    .cart-item .quantity-control button {
+        width: 42px;
+        height: 42px;
+        min-width: 42px;
+        min-height: 42px;
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: manipulation;
+        user-select: none;
+    }
+
+    .cart-item .quantity-control span {
+        min-width: 30px;
+        font-size: 13px;
+        font-weight: 800;
+    }
+
     .cart-item-info strong {
         color: var(--olive);
         font-size: 11px;
@@ -4478,7 +4505,7 @@ a {
 
 .timeline {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
 }
 
 .timeline-step {

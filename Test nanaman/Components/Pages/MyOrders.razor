@@ -4,6 +4,7 @@
 @inject OrderService Orders
 @inject AuthService Auth
 @inject NavigationManager Navigation
+@inject ProductService Products
 
 <PageTitle>My Orders | Fairtax Farmers Mart</PageTitle>
 
@@ -75,7 +76,19 @@
                             <div class="order-emojis">
                                 @foreach (var line in order.Lines.Take(4))
                                 {
-                                    <span>@line.Emoji</span>
+                                    var matchedProduct = Products.All.FirstOrDefault(p => p.Id == line.ProductId)
+    ?? Products.All.                FirstOrDefault(p => p.Name.Equals(line.Name, StringComparison.OrdinalIgnoreCase));
+                                    var pic = line.Picture ?? matchedProduct?.Picture;
+                                    @if (pic is { Length: > 0 })
+                                    {
+                                        <img src="data:image/jpeg;base64,@Convert.ToBase64String(pic)"
+                                             alt="@line.Name"
+                                             style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover;" />
+                                    }
+                                    else
+                                    {
+                                        <span>@line.Emoji</span>
+                                    }
                                 }
                                 @if (order.Lines.Count > 4)
                                 {
@@ -105,9 +118,12 @@
     private bool isLoading = true;
 
     private IReadOnlyList<Order> UserOrders =>
-        Auth.CurrentUser is null
-            ? Array.Empty<Order>()
-            : Orders.All.Where(o => o.UserId == Auth.CurrentUser.UserId).ToList();
+    Auth.CurrentUser is null
+        ? Array.Empty<Order>()
+        : Orders.All.Where(o =>
+            o.UserId == Auth.CurrentUser.UserId ||
+            o.UserId == 0 ||
+            o.Email.Equals(Auth.CurrentUser.Email, StringComparison.OrdinalIgnoreCase)).ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -120,6 +136,7 @@
         Orders.OnChange += HandleChanged;
 
         isLoading = true;
+        await Products.LoadProductsAsync();
         await Orders.LoadUserOrdersAsync(Auth.CurrentUser.UserId);
         isLoading = false;
     }
