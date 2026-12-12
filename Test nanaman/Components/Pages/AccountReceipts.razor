@@ -7,7 +7,7 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<PageTitle>My Receipts | Fairtax Farmers Mart</PageTitle>
+<PageTitle>My Receipts | FairField Farmers Mart</PageTitle>
 
 <div class="buyer-page">
     <BuyerHeader Active="orders" />
@@ -17,7 +17,7 @@
             <a class="breadcrumb-back" href="/account">← My Account</a>
             <span class="section-kicker">YOUR PURCHASES</span>
             <h1>My <em>receipts.</em></h1>
-            <p>Orders placed using your Fairtax account and their PDF receipts.</p>
+            <p>Orders placed using your FairField account and their PDF receipts.</p>
         </div>
 
         @if (isLoading)
@@ -169,7 +169,7 @@
             await JS.InvokeVoidAsync(
                 "fairtaxReceipt.downloadPdf",
                 Convert.ToBase64String(pdf),
-                $"Fairtax-Order-Invoice-{safeOrderId}.pdf");
+                $"FairField-Order-Invoice-{safeOrderId}.pdf");
         }
         catch (JSException)
         {

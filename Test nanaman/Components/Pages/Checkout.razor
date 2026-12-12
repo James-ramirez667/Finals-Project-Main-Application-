@@ -8,7 +8,7 @@
 @inject IJSRuntime JS
 @inject ReceiptPdfService ReceiptPdf
 
-<PageTitle>Checkout | Fairtax Farmers Mart</PageTitle>
+<PageTitle>Checkout | FairField Farmers Mart</PageTitle>
 
 <div class="checkout-page">
 
@@ -16,7 +16,7 @@
         <a href="/" class="checkout-logo">
             <span class="checkout-logo-mark">f.</span>
             <span>
-                fairtax
+                FairField
                 <small>FARMERS MART</small>
             </span>
         </a>
@@ -265,7 +265,7 @@
                             <div class="checkout-payment-info">
                                 <strong>Bank transfer details</strong>
                                 <div><span>Bank</span><b>Sample Bank</b></div>
-                                <div><span>Account name</span><b>Fairtax Farmers Mart</b></div>
+                                <div><span>Account name</span><b>FairField Farmers Mart</b></div>
                                 <div><span>Account number</span><b>0000 0000 0000</b></div>
                                 <p>Sample details for demonstration only. Do not send real payments.</p>
                             </div>
@@ -274,7 +274,7 @@
                         {
                             <div class="checkout-payment-info">
                                 <strong>@paymentMethod payment details</strong>
-                                <div><span>Account name</span><b>Fairtax Farmers Mart</b></div>
+                                <div><span>Account name</span><b>FairField Farmers Mart</b></div>
                                 <div><span>Mobile number</span><b>09XX XXX XXXX</b></div>
                                 <p>Sample details for demonstration only. Do not send real payments.</p>
                             </div>
@@ -563,7 +563,7 @@
             await JS.InvokeVoidAsync(
                 "fairtaxReceipt.downloadPdf",
                 Convert.ToBase64String(pdf),
-                $"Fairtax-Order-Invoice-{safeOrderId}.pdf");
+                $"FairField-Order-Invoice-{safeOrderId}.pdf");
             receiptDownloaded = true;
         }
         catch (JSException)

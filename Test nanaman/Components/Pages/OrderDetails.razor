@@ -6,7 +6,7 @@
 @inject NavigationManager Navigation
 @inject ProductService Products
 
-<PageTitle>Order @OrderId | Fairtax Farmers Mart</PageTitle>
+<PageTitle>Order @OrderId | FairField Farmers Mart</PageTitle>
 
 <div class="buyer-page">
 
@@ -49,7 +49,7 @@
             }
             else
             {
-                <div class="buyer-heading">
+                <div class="buyer-heading order-details-heading">
                     <a href="/orders" class="breadcrumb-back">← All orders</a>
                     <span class="section-kicker">ORDER DETAILS</span>
                     <h1>Order <em>@order.Id</em></h1>
@@ -159,7 +159,7 @@
                             <div class="checkout-payment-info">
                                 <strong>Bank transfer details</strong>
                                 <div><span>Bank</span><b>Sample Bank</b></div>
-                                <div><span>Account name</span><b>Fairtax Farmers Mart</b></div>
+                                <div><span>Account name</span><b>FairField Farmers Mart</b></div>
                                 <div><span>Account number</span><b>0000 0000 0000</b></div>
                                 <div><span>Amount</span><b>₱@order.Total.ToString("N2")</b></div>
                                 <p>Sample details for demonstration only. Do not send real payments.</p>
@@ -169,7 +169,7 @@
                         {
                             <div class="checkout-payment-info">
                                 <strong>@order.PaymentMethod payment details</strong>
-                                <div><span>Account name</span><b>Fairtax Farmers Mart</b></div>
+                                <div><span>Account name</span><b>FairField Farmers Mart</b></div>
                                 <div><span>Mobile number</span><b>09XX XXX XXXX</b></div>
                                 <div><span>Amount</span><b>₱@order.Total.ToString("N2")</b></div>
                                 <p>Sample details for demonstration only. Do not send real payments.</p>

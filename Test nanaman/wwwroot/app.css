@@ -58,9 +58,9 @@ a {
 .site-header {
     height: 88px;
     padding: 0 8%;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
     background: var(--cream);
     border-bottom: 1px solid #ded6c1;
     position: sticky;
@@ -101,7 +101,16 @@ a {
 
 .desktop-nav {
     display: flex;
+    justify-content: center;
     gap: 35px;
+}
+
+.site-header > nav:not(.mobile-nav) {
+    justify-self: center;
+}
+
+.site-header > .header-actions {
+    justify-self: end;
 }
 
     .desktop-nav a {
@@ -1805,7 +1814,18 @@ a {
 .header-actions {
     display: flex;
     align-items: center;
-    gap: 20px;
+    justify-content: flex-end;
+    gap: 14px;
+}
+
+.site-header .header-cta,
+.site-header .market-cart-button {
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    white-space: nowrap;
 }
 
 .nav-login {
@@ -3966,6 +3986,22 @@ a {
         font-size: 14px;
     }
 
+.order-details-heading h1 {
+    margin: 10px 0 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: clamp(30px, 4vw, 38px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -1px;
+}
+
+.order-details-heading h1 em {
+    color: var(--rust);
+    font-style: normal;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
 .breadcrumb-back {
     display: inline-block;
     margin-bottom: 18px;
@@ -5513,8 +5549,9 @@ html, body {
         z-index: 40;
     }
 
-        /* hide the desktop nav only where a burger exists */
-        .site-header:has(.menu-toggle) .desktop-nav {
+        /* Use the drawer navigation on pages that show the menu toggle. */
+        .site-header:has(.menu-toggle) .desktop-nav,
+        .site-header.trust-header nav {
             display: none;
         }
 
@@ -6099,10 +6136,10 @@ html, body {
 
 .trust-header {
     min-height: 82px;
-    padding: 14px clamp(20px, 6vw, 88px);
-    display: flex;
+    padding: 0 8%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
     gap: 24px;
     border-bottom: 1px solid var(--ft-line);
     background: var(--ft-cream);
@@ -6570,11 +6607,7 @@ html, body {
     }
 
         .trust-header nav {
-            order: 3;
-            width: 100%;
-            gap: 10px 16px;
-            padding-top: 10px;
-            border-top: 1px solid var(--ft-line);
+            display: none;
         }
 
     .trust-section.split,

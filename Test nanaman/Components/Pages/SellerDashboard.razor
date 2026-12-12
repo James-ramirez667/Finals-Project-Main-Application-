@@ -10,7 +10,7 @@
 @inject ReceiptPdfService ReceiptPdf
 @inject IJSRuntime JS
 
-<PageTitle>Seller Dashboard | Fairtax</PageTitle>
+<PageTitle>Seller Dashboard | FairField</PageTitle>
 
 <div class="dashboard-page">
 
@@ -32,7 +32,7 @@
             </a>
 
             <div class="dashboard-date">
-                <span>✳</span> Fairtax Seller Portal
+                <span>✳</span> FairField Seller Portal
             </div>
         </div>
     </header>
@@ -488,7 +488,7 @@
     </section>
 
     <footer class="dashboard-footer">
-        FAIRTAX FARMERS MART · ROOTED IN AKLAN
+        FAIRFIELD FARMERS MART · ROOTED IN AKLAN
     </footer>
 </div>
 
@@ -593,7 +593,7 @@
             await JS.InvokeVoidAsync(
                 "fairtaxReceipt.downloadPdf",
                 Convert.ToBase64String(pdf),
-                $"Fairtax-Receipt-{safeOrderId}.pdf");
+                $"FairField-Receipt-{safeOrderId}.pdf");
         }
         catch (JSException)
         {

@@ -32,7 +32,7 @@ public sealed class ReceiptPdfService
 
         DrawCircle(content, 72, 710, 26, (Red: 0.91, Green: 0.72, Blue: 0.31));
         DrawText(content, "f.", 63, 699, 29, true, olive);
-        DrawText(content, "fairtax", 112, 721, 24, true, olive);
+        DrawText(content, "FairField", 112, 721, 24, true, olive);
         DrawText(content, "FARMERS MART", 112, 703, 7, true, olive);
         DrawText(content, "ORDER INVOICE", 368, 726, 23, true, ink);
         DrawText(content, "Local produce, directly from our community", 368, 703, 9, false, muted);
@@ -113,7 +113,7 @@ public sealed class ReceiptPdfService
 
             DrawLine(content, 48, 48, 564, 48, (Red: 0.82, Green: 0.83, Blue: 0.81), .7);
             DrawText(content, "THANK YOU FOR SUPPORTING LOCAL FARMERS", 48, 29, 9, true, olive);
-            DrawTextRight(content, "FAIRTAX FARMERS MART", 564, 29, 8, true, muted);
+            DrawTextRight(content, "FAIRFIELD FARMERS MART", 564, 29, 8, true, muted);
         }
         else
         {

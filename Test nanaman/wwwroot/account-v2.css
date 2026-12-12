@@ -6,24 +6,42 @@
     color: #34382c;
 }
 
+.buyer-page .account-page-intro {
+    margin-bottom: 28px;
+    padding: 22px 26px;
+    border: 1px solid #e3e7dd;
+    border-left: 4px solid #39452b;
+    border-radius: 16px;
+    background: linear-gradient(110deg, #fffdf7 0%, #f0f4eb 100%);
+    box-shadow: 0 8px 22px rgba(38, 51, 34, .06);
+}
+
 .buyer-page .account-breadcrumb {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 0 0 22px;
+    margin: 0 0 12px;
     color: #777767;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .buyer-page .account-breadcrumb a { color: #59614d; text-decoration: none; }
+.buyer-page .account-breadcrumb a:hover { color: #a45b3e; }
 .buyer-page .account-breadcrumb strong { color: #39452b; font-weight: 700; }
 .buyer-page .account-page-title {
-    margin: 0 0 28px;
+    margin: 0 0 5px;
     color: #263322;
     font-family: 'DM Sans', sans-serif;
     font-size: clamp(32px, 4vw, 42px);
     font-weight: 700;
     letter-spacing: -.8px;
+}
+
+.buyer-page .account-page-description {
+    margin: 0;
+    color: #73766f;
+    font-size: 14px;
+    line-height: 1.6;
 }
 
 .buyer-page .account-settings-layout {
@@ -241,7 +259,9 @@
 
 @media (max-width: 500px) {
     .buyer-page .account-main { width: 92%; padding-top: 24px; }
-    .buyer-page .account-page-title { margin-bottom: 20px; font-size: 31px; }
+    .buyer-page .account-page-intro { margin-bottom: 20px; padding: 18px 16px; }
+    .buyer-page .account-page-title { font-size: 30px; }
+    .buyer-page .account-page-description { font-size: 13px; }
     .buyer-page .account-edit-grid { grid-template-columns: 1fr; gap: 17px; }
     .buyer-page .account-sidebar { grid-template-columns: 1fr 1fr; }
     .buyer-page .account-nav-link { gap: 8px; min-height: 44px; padding: 0 9px; font-size: 11px; }
