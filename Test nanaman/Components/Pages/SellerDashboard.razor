@@ -638,16 +638,17 @@
         var file = e.File;
         if (file is null) return;
 
-        const long maxFileSize = 2 * 1024 * 1024;
-        if (file.Size > maxFileSize)
+        const long maxInputFileSize = 10 * 1024 * 1024; // Allow up to 10 MB before resizing
+        if (file.Size > maxInputFileSize)
         {
-            productMessage = "Image is too large. Please choose a photo under 2 MB.";
+            productMessage = "Image is too large. Please choose a photo under 10 MB.";
             return;
         }
 
         try
         {
-            await using var stream = file.OpenReadStream(maxFileSize);
+            var resizedFile = await file.RequestImageFileAsync("image/jpeg", 800, 800);
+            await using var stream = resizedFile.OpenReadStream(2 * 1024 * 1024);
             using var memoryStream = new MemoryStream();
             await stream.CopyToAsync(memoryStream);
             newProduct.Picture = memoryStream.ToArray();
@@ -657,6 +658,7 @@
             productMessage = $"Could not load image: {ex.Message}";
         }
     }
+
 
     private void ClearSelectedImage()
     {

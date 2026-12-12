@@ -135,7 +135,11 @@ public class ProductService : IDisposable
         try
         {
             LoadError = null;
-            var response = await _http.PostAsJsonAsync("api/products", newProduct);
+
+            var json = System.Text.Json.JsonSerializer.Serialize(newProduct);
+            using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            var response = await _http.PostAsync("api/products", content);
+
             if (!response.IsSuccessStatusCode)
             {
                 LoadError = await response.Content.ReadAsStringAsync();
@@ -146,9 +150,10 @@ public class ProductService : IDisposable
         }
         catch (Exception ex)
         {
-            LoadError = $"Could not add product: {ex.Message}";
+            LoadError = $"Could not add product: {ex.InnerException?.Message ?? ex.Message}";
         }
     }
+
 
     public async Task<(bool Success, string Message)> AddProductStockAsync(int productId, int sellerUserId, int quantityToAdd)
     {
