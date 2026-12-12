@@ -1,5 +1,4 @@
-﻿
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 
 namespace Test_nanaman;
 
@@ -29,13 +28,12 @@ public static class MauiProgram
         builder.Logging.AddDebug();
 #endif
 
-        string baseUrl = DeviceInfo.Platform == DevicePlatform.Android
-        ? "https://10.0.2.2:7136/"
-        : "https://localhost:7136/";
+        string baseUrl = "https://svb9qs04-7136.asse.devtunnels.ms/";
 
         builder.Services.AddHttpClient("FarmApi", client =>
         {
             client.BaseAddress = new Uri(baseUrl);
+            client.Timeout = TimeSpan.FromSeconds(30);
         })
         .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
         {
