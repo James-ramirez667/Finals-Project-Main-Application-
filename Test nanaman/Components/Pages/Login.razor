@@ -49,7 +49,7 @@
                         <InputText @bind-Value="login.Email"
                                    type="email"
                                    autocomplete="email"
-                                   placeholder="You@email.com" />
+                                   placeholder="you@gmail.com" />
                         <ValidationMessage For="@(() => login.Email)" />
                     </div>
 
@@ -138,12 +138,10 @@
 
         var apiModel = new Main_Application.Services.LoginModel
         {
-            Email = login.Email,
+            Email = login.Email.Trim(),
             Password = login.Password,
             RememberMe = login.RememberMe
         };
-
-
 
         var result = await Auth.LoginAsync(apiModel);
 
@@ -151,9 +149,9 @@
 
         if (result.Success)
         {
-            var destination = !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/")
-        ? ReturnUrl
-        : "/marketplace";
+            var destination = !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith("/", StringComparison.Ordinal) && !ReturnUrl.StartsWith("//", StringComparison.Ordinal)
+                ? ReturnUrl
+                : "/marketplace";
 
             Navigation.NavigateTo(destination);
         }
@@ -172,7 +170,6 @@
     {
         [System.ComponentModel.DataAnnotations.Required(
             ErrorMessage = "Please enter your email address.")]
-        [Main_Application.Services.SupportedEmailAddress]
         public string Email { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.Required(

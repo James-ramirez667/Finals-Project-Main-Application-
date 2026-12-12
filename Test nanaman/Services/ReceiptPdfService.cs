@@ -9,7 +9,7 @@ public sealed class ReceiptPdfService
     {
         ArgumentNullException.ThrowIfNull(order);
 
-        var itemPages = order.Lines.Chunk(12).Select(items => items.ToArray()).ToList();
+        var itemPages = order.Lines.Chunk(9).Select(items => items.ToArray()).ToList();
         if (itemPages.Count == 0)
         {
             itemPages.Add(Array.Empty<OrderLine>());
@@ -30,42 +30,45 @@ public sealed class ReceiptPdfService
         var accent = (Red: 0.77, Green: 0.31, Blue: 0.22);
         var olive = (Red: 0.22, Green: 0.29, Blue: 0.17);
 
-        DrawCircle(content, 72, 710, 26, (Red: 0.91, Green: 0.72, Blue: 0.31));
-        DrawText(content, "f.", 63, 699, 29, true, olive);
-        DrawText(content, "FairField", 112, 721, 24, true, olive);
-        DrawText(content, "FARMERS MART", 112, 703, 7, true, olive);
-        DrawText(content, "ORDER INVOICE", 368, 726, 23, true, ink);
-        DrawText(content, "Local produce, directly from our community", 368, 703, 9, false, muted);
+        DrawCircle(content, 69.5, 710, 21.5, (Red: 0.91, Green: 0.74, Blue: 0.34));
+        DrawTextWithFont(content, "f.", 63, 702, 27, "/F4", olive);
+        DrawTextWithFont(content, "FairField", 101, 718, 25, "/F3", olive);
+        DrawText(content, "FARMERS MART", 101, 701, 7, true, olive);
+        DrawTextRight(content, "ORDER INVOICE", 564, 726, 23, true, ink);
+        DrawTextRight(content, "Local produce, directly from our community", 564, 703, 9, false, muted);
         DrawLine(content, 48, 665, 564, 665, (Red: 0.82, Green: 0.83, Blue: 0.81), .7);
 
         DrawText(content, "BILL TO", 48, 620, 12, true, ink);
-        DrawText(content, Truncate(ToPdfText(order.CustomerName), 30), 48, 600, 10, true, ink);
-        DrawText(content, Truncate(ToPdfText(order.Email), 32), 48, 584, 9, false, muted);
-        DrawText(content, Truncate(ToPdfText(order.Phone), 30), 48, 569, 9, false, muted);
+        DrawFittedText(content, ToPdfText(order.CustomerName), 48, 600, 10, true, ink, 150);
+        DrawFittedText(content, ToPdfText(order.Email), 48, 584, 9, false, muted, 150);
+        DrawFittedText(content, ToPdfText(order.Phone), 48, 569, 9, false, muted, 150);
 
         DrawText(content, "SHIP TO", 230, 620, 12, true, ink);
-        DrawText(content, Truncate(ToPdfText(order.CustomerName), 26), 230, 600, 10, true, ink);
+        DrawFittedText(content, ToPdfText(order.CustomerName), 230, 600, 10, true, ink, 150);
         var shipY = 584;
         if (!string.IsNullOrWhiteSpace(order.Address))
         {
-            DrawText(content, Truncate(ToPdfText(order.Address), 28), 230, shipY, 9, false, muted);
+            DrawFittedText(content, ToPdfText(order.Address), 230, shipY, 9, false, muted, 150);
             shipY -= 15;
         }
         if (!string.IsNullOrWhiteSpace(order.Municipality))
         {
-            DrawText(content, Truncate(ToPdfText(order.Municipality), 28), 230, shipY, 9, false, muted);
+            DrawFittedText(content, ToPdfText(order.Municipality), 230, shipY, 9, false, muted, 150);
             shipY -= 15;
         }
-        DrawText(content, Truncate(ToPdfText(order.DeliveryMethod), 28), 230, shipY, 9, false, muted);
+        DrawFittedText(content, ToPdfText(order.DeliveryMethod), 230, shipY, 9, false, muted, 150);
 
+        var paymentMethod = string.Equals(order.PaymentMethod, "Cash on Delivery", StringComparison.OrdinalIgnoreCase)
+            ? "COD"
+            : ToPdfText(order.PaymentMethod);
         DrawText(content, "ORDER #", 414, 620, 11, true, ink);
-        DrawTextRight(content, Truncate(ToPdfText(order.Id), 15), 564, 620, 10, false, ink);
+        DrawFittedTextRight(content, ToPdfText(order.Id), 564, 620, 10, false, ink, 78);
         DrawText(content, "ORDER DATE", 414, 600, 11, true, ink);
-        DrawTextRight(content, order.CreatedAt.ToLocalTime().ToString("dd MMM yyyy", CultureInfo.InvariantCulture), 564, 600, 9, false, ink);
+        DrawFittedTextRight(content, order.CreatedAt.ToLocalTime().ToString("dd MMM yyyy", CultureInfo.InvariantCulture), 564, 600, 9, false, ink, 78);
         DrawText(content, "PAYMENT", 414, 580, 11, true, ink);
-        DrawTextRight(content, Truncate(ToPdfText(order.PaymentMethod), 15), 564, 580, 9, false, ink);
+        DrawFittedTextRight(content, paymentMethod, 564, 580, 9, false, ink, 78);
         DrawText(content, "STATUS", 414, 560, 11, true, ink);
-        DrawTextRight(content, Truncate(ToPdfText(order.StatusText), 15), 564, 560, 9, false, ink);
+        DrawFittedTextRight(content, ToPdfText(order.StatusText), 564, 560, 9, false, ink, 78);
 
         DrawLine(content, 48, 510, 564, 510, accent, 1.2);
         DrawText(content, "QTY", 64, 490, 10, true, ink);
@@ -81,34 +84,41 @@ public sealed class ReceiptPdfService
             var description = string.IsNullOrWhiteSpace(item.Unit)
                 ? item.Name
                 : $"{item.Name} ({item.Unit})";
-            DrawText(content, Truncate(ToPdfText(description), 40), 122, rowY, 10, false, ink);
-            DrawTextRight(content, $"PHP {item.Price.ToString("N2", CultureInfo.InvariantCulture)}", 442, rowY, 9, false, ink);
-            DrawTextRight(content, $"PHP {item.LineTotal.ToString("N2", CultureInfo.InvariantCulture)}", 564, rowY, 9, false, ink);
+            DrawFittedText(content, ToPdfText(description), 122, rowY, 10, false, ink, 185);
+            DrawFittedTextRight(content, $"PHP {item.Price.ToString("N2", CultureInfo.InvariantCulture)}", 442, rowY, 9, false, ink, 100);
+            DrawFittedTextRight(content, $"PHP {item.LineTotal.ToString("N2", CultureInfo.InvariantCulture)}", 564, rowY, 9, false, ink, 110);
             rowY -= 22;
         }
 
         if (pageNumber == pageCount)
         {
-            var summaryY = Math.Max(170, rowY - 5);
-            DrawTextRight(content, $"Subtotal   PHP {order.Subtotal.ToString("N2", CultureInfo.InvariantCulture)}", 564, summaryY, 10, false, ink);
-            DrawTextRight(content, $"Delivery   {(order.DeliveryFee == 0 ? "FREE" : $"PHP {order.DeliveryFee.ToString("N2", CultureInfo.InvariantCulture)}")}", 564, summaryY - 22, 10, false, ink);
+            var summaryY = Math.Max(195, rowY - 5);
+            DrawText(content, "Subtotal", 400, summaryY, 10, false, muted);
+            DrawFittedTextRight(content, $"PHP {order.Subtotal.ToString("N2", CultureInfo.InvariantCulture)}", 564, summaryY, 10, false, ink, 150);
+            DrawText(content, "Delivery", 400, summaryY - 22, 10, false, muted);
+            DrawFittedTextRight(content, order.DeliveryFee == 0 ? "FREE" : $"PHP {order.DeliveryFee.ToString("N2", CultureInfo.InvariantCulture)}", 564, summaryY - 22, 10, false, ink, 150);
             DrawLine(content, 355, summaryY - 34, 564, summaryY - 34, (Red: 0.82, Green: 0.83, Blue: 0.81), .7);
-            DrawTextRight(content, $"TOTAL   PHP {order.Total.ToString("N2", CultureInfo.InvariantCulture)}", 564, summaryY - 58, 15, true, ink);
+            DrawText(content, "TOTAL", 400, summaryY - 58, 15, true, ink);
+            DrawFittedTextRight(content, $"PHP {order.Total.ToString("N2", CultureInfo.InvariantCulture)}", 564, summaryY - 58, 15, true, ink, 150);
+            DrawLine(content, 355, summaryY - 72, 564, summaryY - 72, (Red: 0.82, Green: 0.83, Blue: 0.81), .7);
 
-            var paymentStatus = order.PaymentMethod switch
-            {
-                "Cash on Delivery" => "Payment due upon delivery",
-                "GCash" or "Maya" or "Bank Transfer" => "Awaiting payment verification",
-                _ => "Payment pending"
-            };
-            DrawText(content, ToPdfText(paymentStatus), 48, 95, 9, false, muted);
+            var isCod = paymentMethod == "COD";
+            var paymentStatus = isCod
+                ? "COD - payment due upon delivery"
+                : order.PaymentMethod is "GCash" or "Maya" or "Bank Transfer"
+                    ? "Awaiting payment verification"
+                    : "Payment pending";
+            var paymentY = summaryY - 88;
+            DrawFittedText(content, ToPdfText(paymentStatus), 355, paymentY, 9, false, muted, 209);
             if (order.PaymentMethod is "GCash" or "Maya" or "Bank Transfer")
             {
-                DrawText(content, "Demo checkout only; no payment was processed or collected.", 48, 80, 8, false, muted);
+                paymentY -= 14;
+                DrawFittedText(content, "Demo checkout only; no payment was processed or collected.", 355, paymentY, 8, false, muted, 209);
             }
             if (!string.IsNullOrWhiteSpace(order.Notes))
             {
-                DrawText(content, $"Delivery note: {Truncate(ToPdfText(order.Notes), 76)}", 48, 65, 8, false, muted);
+                paymentY -= 14;
+                DrawFittedText(content, $"Delivery note: {ToPdfText(order.Notes)}", 355, paymentY, 8, false, muted, 209);
             }
 
             DrawLine(content, 48, 48, 564, 48, (Red: 0.82, Green: 0.83, Blue: 0.81), .7);
@@ -123,10 +133,13 @@ public sealed class ReceiptPdfService
         return Encoding.ASCII.GetBytes(content.ToString());
     }
 
-    private static void DrawText(StringBuilder content, string value, double x, double y, int size, bool bold, (double Red, double Green, double Blue) color)
+    private static void DrawText(StringBuilder content, string value, double x, double y, int size, bool bold, (double Red, double Green, double Blue) color) =>
+        DrawTextWithFont(content, value, x, y, size, bold ? "/F2" : "/F1", color);
+
+    private static void DrawTextWithFont(StringBuilder content, string value, double x, double y, int size, string font, (double Red, double Green, double Blue) color)
     {
         content.AppendLine("BT");
-        content.Append(bold ? "/F2 " : "/F1 ").Append(size).AppendLine(" Tf");
+        content.Append(font).Append(' ').Append(size).AppendLine(" Tf");
         content.Append(color.Red.ToString("0.###", CultureInfo.InvariantCulture)).Append(' ')
             .Append(color.Green.ToString("0.###", CultureInfo.InvariantCulture)).Append(' ')
             .Append(color.Blue.ToString("0.###", CultureInfo.InvariantCulture)).AppendLine(" rg");
@@ -138,9 +151,57 @@ public sealed class ReceiptPdfService
 
     private static void DrawTextRight(StringBuilder content, string value, double rightX, double y, int size, bool bold, (double Red, double Green, double Blue) color)
     {
-        var width = value.Length * size * (bold ? .56 : .51);
-        DrawText(content, value, rightX - width, y, size, bold, color);
+        DrawText(content, value, rightX - GetTextWidth(value, size, bold), y, size, bold, color);
     }
+
+    private static void DrawFittedText(StringBuilder content, string value, double x, double y, int size, bool bold, (double Red, double Green, double Blue) color, double maxWidth)
+    {
+        DrawText(content, FitText(value, size, bold, maxWidth), x, y, size, bold, color);
+    }
+
+    private static void DrawFittedTextRight(StringBuilder content, string value, double rightX, double y, int size, bool bold, (double Red, double Green, double Blue) color, double maxWidth)
+    {
+        DrawTextRight(content, FitText(value, size, bold, maxWidth), rightX, y, size, bold, color);
+    }
+
+    private static string FitText(string value, int size, bool bold, double maxWidth)
+    {
+        if (GetTextWidth(value, size, bold) <= maxWidth)
+        {
+            return value;
+        }
+
+        const string ellipsis = "...";
+        var fitted = new StringBuilder();
+        foreach (var character in value)
+        {
+            if (GetTextWidth(fitted.ToString() + character + ellipsis, size, bold) > maxWidth)
+            {
+                break;
+            }
+
+            fitted.Append(character);
+        }
+
+        return fitted.Append(ellipsis).ToString();
+    }
+
+    private static double GetTextWidth(string value, int size, bool bold) =>
+        value.Sum(character => GetGlyphWidth(character, bold)) * size / 1000d;
+
+    private static int GetGlyphWidth(char character, bool bold) => character switch
+    {
+        ' ' => 278,
+        'i' or 'j' or 'l' or '!' or '.' or ',' or ':' or ';' or '\'' or '|' => bold ? 278 : 222,
+        'f' or 't' or 'r' => bold ? 389 : 333,
+        'm' or 'w' => bold ? 833 : 778,
+        'M' or 'W' => bold ? 889 : 833,
+        'I' => bold ? 389 : 278,
+        'A' or 'V' or 'X' or 'Y' => bold ? 722 : 667,
+        'B' or 'D' or 'E' or 'F' or 'H' or 'K' or 'N' or 'P' or 'R' or 'S' or 'U' or 'Z' => bold ? 722 : 667,
+        >= '0' and <= '9' => 556,
+        _ => bold ? 556 : 500
+    };
 
     private static void DrawLine(StringBuilder content, double x1, double y1, double x2, double y2, (double Red, double Green, double Blue) color, double width)
     {
@@ -214,19 +275,21 @@ public sealed class ReceiptPdfService
         objects.Add(Encoding.ASCII.GetBytes("<< /Type /Catalog /Pages 2 0 R >>"));
 
         var pageObjectIds = Enumerable.Range(0, pageContents.Count)
-            .Select(index => 5 + index * 2)
+            .Select(index => 7 + index * 2)
             .ToArray();
         var kids = string.Join(" ", pageObjectIds.Select(id => $"{id} 0 R"));
         objects.Add(Encoding.ASCII.GetBytes($"<< /Type /Pages /Kids [{kids}] /Count {pageContents.Count} >>"));
         objects.Add(Encoding.ASCII.GetBytes("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"));
         objects.Add(Encoding.ASCII.GetBytes("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"));
+        objects.Add(Encoding.ASCII.GetBytes("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>"));
+        objects.Add(Encoding.ASCII.GetBytes("<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic >>"));
 
         for (var index = 0; index < pageContents.Count; index++)
         {
             var pageObjectId = pageObjectIds[index];
             var contentObjectId = pageObjectId + 1;
             objects.Add(Encoding.ASCII.GetBytes(
-                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {contentObjectId} 0 R >>"));
+                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents {contentObjectId} 0 R >>"));
 
             var stream = pageContents[index];
             using var contentObject = new MemoryStream();
