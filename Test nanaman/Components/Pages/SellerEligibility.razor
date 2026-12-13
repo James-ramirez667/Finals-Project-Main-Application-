@@ -20,32 +20,26 @@
         </div>
     </header>
 
-    @if (isLoading)
-    {
-        <section class="dashboard-panel"><p>Loading your verification status…</p></section>
-    }
-    else
-    {
-        <section class="dashboard-panel" style="margin-bottom: 1.25rem;">
-            <span class="panel-kicker">APPLICATION STATUS</span>
-            <h2 style="text-transform: capitalize;">@DisplayStatus(verificationStatus.Status)</h2>
-            @if (!string.IsNullOrWhiteSpace(verificationStatus.ReviewNote))
-            {
-                <p>@verificationStatus.ReviewNote</p>
-            }
-            @if (verificationStatus.LastVerifiedUtc is DateTime lastVerified)
-            {
-                <p>Last verified: @lastVerified.ToLocalTime().ToString("MMM d, yyyy")</p>
-            }
-            @if (verificationStatus.Status.Equals("Approved", StringComparison.OrdinalIgnoreCase))
-            {
-                <p>Your seller account is eligible to list products. Keep your details current; FairField may request updated verification.</p>
-            }
-            else if (verificationStatus.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
-            {
-                <p>Your application is with the admin team. Product listings remain unavailable until it is approved.</p>
-            }
-        </section>
+    <section class="dashboard-panel" style="margin-bottom: 1.25rem;">
+        <span class="panel-kicker">APPLICATION STATUS</span>
+        <h2 style="text-transform: capitalize;">@(isLoading ? "Checking status…" : DisplayStatus(verificationStatus.Status))</h2>
+        @if (!isLoading && !string.IsNullOrWhiteSpace(verificationStatus.AdminRemarks))
+        {
+            <p>@verificationStatus.AdminRemarks</p>
+        }
+        @if (!isLoading && verificationStatus.ReviewedAt is DateTime reviewedAt)
+        {
+            <p>Last verified: @reviewedAt.ToLocalTime().ToString("MMM d, yyyy")</p>
+        }
+        @if (!isLoading && verificationStatus.Status.Equals("Approved", StringComparison.OrdinalIgnoreCase))
+        {
+            <p>Your seller account is eligible to list products. Keep your details current; FairField may request updated verification.</p>
+        }
+        else if (!isLoading && verificationStatus.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
+        {
+            <p>Your application is with the admin team. Product listings remain unavailable until it is approved.</p>
+        }
+    </section>
 
         @if (!string.IsNullOrWhiteSpace(pageMessage))
         {
@@ -63,7 +57,7 @@
             </ul>
             <p style="color: #6b685e;">An RSBSA record is not mandatory if you provide the agriculture-office or farmers’-organization certification/referral instead.</p>
 
-            <EditForm OnSubmit="SubmitApplication">
+            <EditForm EditContext="@editContext" OnSubmit="SubmitApplication">
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1.25rem;">
                     <div>
                         <label for="seller-name" style="display: block; font-weight: 600; margin-bottom: 0.3rem;">Full name *</label>
@@ -92,17 +86,17 @@
                     </div>
                     <div>
                         <label style="display: block; font-weight: 600; margin-bottom: 0.3rem;">ID image or PDF *</label>
-                        <InputFile OnChange="HandleIdSelected" accept="image/jpeg,image/png,application/pdf" />
-                        <small style="display: block; color: #6b685e;">@(governmentIdDocument?.FileName ?? "JPG, PNG, or PDF; up to 5 MB")</small>
+                        <InputFile OnChange="OnGovernmentIdSelected" accept="image/jpeg,image/png,application/pdf" />
+                        <small style="display: block; color: #6b685e;">@(governmentIdFile?.Name ?? "JPG, PNG, or PDF; up to 5 MB")</small>
                     </div>
                     <div>
                         <label style="display: block; font-weight: 600; margin-bottom: 0.3rem;">RSBSA confirmation (if available)</label>
-                        <InputFile OnChange="HandleRsbsaSelected" accept="image/jpeg,image/png,application/pdf" />
-                        <small style="display: block; color: #6b685e;">@(rsbsaDocument?.FileName ?? "Optional if you provide the alternative proof below")</small>
+                        <InputFile OnChange="OnRsbsaSelected" accept="image/jpeg,image/png,application/pdf" />
+                        <small style="display: block; color: #6b685e;">@(rsbsaFile?.Name ?? "Optional if you provide the alternative proof below")</small>
                     </div>
                     <div>
                         <label style="display: block; font-weight: 600; margin-bottom: 0.3rem;">Agriculture office / farmers’ organization certification or referral *</label>
-                        <InputFile OnChange="HandleEndorsementSelected" accept="image/jpeg,image/png,application/pdf" />
+                        <InputFile OnChange="OnEndorsementSelected" accept="image/jpeg,image/png,application/pdf" />
                         <small style="display: block; color: #6b685e;">Required if you do not provide RSBSA confirmation.</small>
                     </div>
                 </div>
@@ -118,152 +112,82 @@
                 </button>
             </EditForm>
         </section>
-    }
 </div>
 
 @code {
-    private const long MaxDocumentSize = 5 * 1024 * 1024;
-    private static readonly HashSet<string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/jpeg", "image/png", "application/pdf"
-    };
-
-    private SellerVerificationStatus verificationStatus = new();
+    private SellerVerificationStatusDto verificationStatus = new();
     private string sellerName = "";
     private string contactNumber = "";
     private string geographicAddress = "";
     private string governmentIdType = "";
-    private VerificationDocument? governmentIdDocument;
-    private VerificationDocument? rsbsaDocument;
-    private VerificationDocument? agricultureEndorsement;
+
+    private IBrowserFile? governmentIdFile;
+    private IBrowserFile? rsbsaFile;
+    private IBrowserFile? endorsementFile;
+
+    private EditContext editContext = default!;
     private bool isLoading = true;
     private bool isSubmitting;
+    private string? pageMessage;
+    private string? documentMessage;
     private bool submissionSucceeded;
-    private string pageMessage = "";
-    private string documentMessage = "";
+
+    private const long MaxAllowedFileBytes = 5 * 1024 * 1024; // 5 MB
 
     protected override async Task OnInitializedAsync()
     {
-        if (Auth.CurrentUser is null || Auth.CurrentUser.Role != "Farmer / Producer")
-        {
-            Navigation.NavigateTo("/login", replace: true);
-            return;
-        }
-
-        sellerName = $"{Auth.CurrentUser.FirstName} {Auth.CurrentUser.LastName}".Trim();
-        contactNumber = Auth.CurrentUser.MobileNumber;
-        geographicAddress = Auth.CurrentUser.DeliveryAddress ?? "";
-
-        try
-        {
-            verificationStatus = await Verification.GetStatusAsync(Auth.CurrentUser.UserId);
-        }
-        catch (HttpRequestException ex)
-        {
-            pageMessage = $"Could not load verification status: {ex.Message}";
-        }
-        catch (TaskCanceledException)
-        {
-            pageMessage = "Loading verification status timed out. Check your connection and refresh the page.";
-        }
-        finally
-        {
-            isLoading = false;
-        }
-    }
-
-    private async Task HandleIdSelected(InputFileChangeEventArgs args) => governmentIdDocument = await ReadDocumentAsync(args);
-    private async Task HandleRsbsaSelected(InputFileChangeEventArgs args) => rsbsaDocument = await ReadDocumentAsync(args);
-    private async Task HandleEndorsementSelected(InputFileChangeEventArgs args) => agricultureEndorsement = await ReadDocumentAsync(args);
-
-    private async Task<VerificationDocument?> ReadDocumentAsync(InputFileChangeEventArgs args)
-    {
-        documentMessage = "";
-        var file = args.File;
-        if (file.Size <= 0 || file.Size > MaxDocumentSize)
-        {
-            documentMessage = "Choose a non-empty ID or supporting document no larger than 5 MB.";
-            return null;
-        }
-
-        if (!AllowedContentTypes.Contains(file.ContentType))
-        {
-            documentMessage = "Only JPG, PNG, and PDF documents are accepted.";
-            return null;
-        }
-
-        try
-        {
-            await using var stream = file.OpenReadStream(MaxDocumentSize);
-            using var memoryStream = new MemoryStream();
-            await stream.CopyToAsync(memoryStream);
-            return new VerificationDocument(Path.GetFileName(file.Name), file.ContentType, memoryStream.ToArray());
-        }
-        catch (IOException ex)
-        {
-            documentMessage = $"Could not read the selected document: {ex.Message}";
-            return null;
-        }
-    }
-
-    private async Task SubmitApplication(EditContext editContext)
-    {
-        pageMessage = "";
-        submissionSucceeded = false;
+        editContext = new EditContext(this);
 
         if (Auth.CurrentUser is null)
         {
-            Navigation.NavigateTo("/login", replace: true);
+            Navigation.NavigateTo("/login");
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(sellerName) || string.IsNullOrWhiteSpace(contactNumber) ||
-            string.IsNullOrWhiteSpace(geographicAddress) || string.IsNullOrWhiteSpace(governmentIdType) ||
-            governmentIdDocument is null)
+        geographicAddress = Auth.CurrentUser.Municipality ?? "Numancia, Aklan";
+
+        isLoading = true;
+        verificationStatus = await Verification.GetStatusAsync(Auth.CurrentUser.UserId) ?? new SellerVerificationStatusDto();
+        isLoading = false;
+    }
+
+    private void OnGovernmentIdSelected(InputFileChangeEventArgs e)
+    {
+        documentMessage = null;
+        var file = e.File;
+        if (file.Size > MaxAllowedFileBytes)
         {
-            pageMessage = "Complete all required identity, address, contact, and government ID fields before submitting.";
+            documentMessage = "Government ID file exceeds 5 MB. Please choose a smaller image or PDF.";
+            governmentIdFile = null;
             return;
         }
+        governmentIdFile = file;
+    }
 
-        if (rsbsaDocument is null && agricultureEndorsement is null)
+    private void OnRsbsaSelected(InputFileChangeEventArgs e)
+    {
+        documentMessage = null;
+        var file = e.File;
+        if (file.Size > MaxAllowedFileBytes)
         {
-            pageMessage = "Provide RSBSA confirmation if available, or upload a certification/referral from your municipal/city agriculture office or farmers’ organization.";
+            documentMessage = "RSBSA document exceeds 5 MB. Please choose a smaller image or PDF.";
+            rsbsaFile = null;
             return;
         }
+        rsbsaFile = file;
+    }
 
-        isSubmitting = true;
-        try
+    private void OnEndorsementSelected(InputFileChangeEventArgs e)
+    {
+        documentMessage = null;
+        var file = e.File;
+        if (file.Size > MaxAllowedFileBytes)
         {
-            await Verification.SubmitAsync(new SellerVerificationSubmission
-            {
-                SellerUserId = Auth.CurrentUser.UserId,
-                SellerName = sellerName.Trim(),
-                GovernmentIdType = governmentIdType,
-                GeographicAddress = geographicAddress.Trim(),
-                ContactNumber = contactNumber.Trim(),
-                HasRsbsaDocument = rsbsaDocument is not null,
-                GovernmentIdDocument = governmentIdDocument,
-                RsbsaDocument = rsbsaDocument,
-                AgricultureEndorsement = agricultureEndorsement
-            });
-
-            verificationStatus.Status = "Pending";
-            verificationStatus.ReviewNote = null;
-            pageMessage = "Your eligibility information was submitted to the admin team. Product listing will be available after approval.";
-            submissionSucceeded = true;
+            documentMessage = "Endorsement file exceeds 5 MB. Please choose a smaller image or PDF.";
+            endorsementFile = null;
+            return;
         }
-        catch (HttpRequestException ex)
-        {
-            pageMessage = $"Could not submit your verification: {ex.Message}";
-        }
-        catch (TaskCanceledException)
-        {
-            pageMessage = "Submitting verification timed out. Check your connection before trying again.";
-        }
-        finally
-        {
-            isSubmitting = false;
-        }
+        endorsementFile = file;
     }
 
     private static string DisplayStatus(string status) => status switch
@@ -273,4 +197,51 @@
         "Expired" => "Re-verification required",
         _ => status
     };
+
+    private async Task SubmitApplication()
+    {
+        if (Auth.CurrentUser is null || isSubmitting)
+            return;
+
+        pageMessage = null;
+        documentMessage = null;
+        submissionSucceeded = false;
+
+        if (string.IsNullOrWhiteSpace(sellerName)
+            || string.IsNullOrWhiteSpace(contactNumber)
+            || string.IsNullOrWhiteSpace(geographicAddress)
+            || string.IsNullOrWhiteSpace(governmentIdType)
+            || governmentIdFile is null)
+        {
+            documentMessage = "Please complete all required fields and attach your Government ID.";
+            return;
+        }
+
+        if (rsbsaFile is null && endorsementFile is null)
+        {
+            documentMessage = "Please attach an RSBSA document or an agriculture-office/farmers’ organization endorsement.";
+            return;
+        }
+
+        isSubmitting = true;
+
+        var notes = $"Contact number: {contactNumber}; Government ID type: {governmentIdType}";
+        var (success, message, status) = await Verification.SubmitAsync(
+            Auth.CurrentUser.UserId,
+            sellerName,
+            geographicAddress,
+            notes,
+            governmentIdFile,
+            rsbsaFile,
+            endorsementFile);
+
+        submissionSucceeded = success;
+        pageMessage = message;
+        if (status is not null)
+        {
+            verificationStatus = status;
+        }
+
+        isSubmitting = false;
+    }
 }

@@ -1,89 +1,113 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Components.Forms;
 
 namespace Main_Application.Services;
-
-public sealed class SellerVerificationStatus
-{
-    public string Status { get; set; } = "NotSubmitted";
-    public string? ReviewNote { get; set; }
-    public DateTime? LastVerifiedUtc { get; set; }
-}
-
-public sealed class SellerVerificationSubmission
-{
-    public int SellerUserId { get; set; }
-    public string SellerName { get; set; } = "";
-    public string GovernmentIdType { get; set; } = "";
-    public string GeographicAddress { get; set; } = "";
-    public string ContactNumber { get; set; } = "";
-    public bool HasRsbsaDocument { get; set; }
-    public VerificationDocument? GovernmentIdDocument { get; set; }
-    public VerificationDocument? RsbsaDocument { get; set; }
-    public VerificationDocument? AgricultureEndorsement { get; set; }
-}
-
-public sealed record VerificationDocument(string FileName, string ContentType, byte[] Content);
 
 public sealed class SellerVerificationService
 {
     private readonly HttpClient _http;
+    private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB per document
 
-    public SellerVerificationService(IHttpClientFactory httpClientFactory)
+    public SellerVerificationService(HttpClient http)
     {
-        _http = httpClientFactory.CreateClient("FarmApi");
+        _http = http;
     }
 
-    public async Task<SellerVerificationStatus> GetStatusAsync(int sellerUserId, CancellationToken cancellationToken = default)
+    public async Task<SellerVerificationStatusDto?> GetStatusAsync(int userId)
     {
-        using var response = await _http.GetAsync($"api/seller-verifications/{sellerUserId}", cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        try
         {
-            return new SellerVerificationStatus();
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var response = await _http.GetAsync($"api/seller-verifications/user/{userId}", cts.Token);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return null;
+
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            return await response.Content.ReadFromJsonAsync<SellerVerificationStatusDto>(cancellationToken: cts.Token);
         }
-
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<SellerVerificationStatus>(cancellationToken: cancellationToken)
-            ?? throw new InvalidOperationException("The seller verification status response was empty.");
-    }
-
-    public async Task SubmitAsync(SellerVerificationSubmission submission, CancellationToken cancellationToken = default)
-    {
-        using var content = new MultipartFormDataContent();
-        content.Add(new StringContent(submission.SellerUserId.ToString()), "sellerUserId");
-        content.Add(new StringContent(submission.SellerName), "sellerName");
-        content.Add(new StringContent(submission.GovernmentIdType), "governmentIdType");
-        content.Add(new StringContent(submission.GeographicAddress), "geographicAddress");
-        content.Add(new StringContent(submission.ContactNumber), "contactNumber");
-        content.Add(new StringContent(submission.HasRsbsaDocument.ToString()), "hasRsbsaDocument");
-
-        AddDocument(content, "governmentIdDocument", submission.GovernmentIdDocument);
-        AddDocument(content, "rsbsaDocument", submission.RsbsaDocument);
-        AddDocument(content, "agricultureEndorsement", submission.AgricultureEndorsement);
-
-        using var response = await _http.PostAsync("api/seller-verifications", content, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        catch
         {
-            var detail = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new HttpRequestException(
-                string.IsNullOrWhiteSpace(detail)
-                    ? $"The verification submission failed (HTTP {(int)response.StatusCode} {response.ReasonPhrase})."
-                    : detail,
-                null,
-                response.StatusCode);
+            return null;
         }
     }
 
-    private static void AddDocument(MultipartFormDataContent content, string fieldName, VerificationDocument? document)
+    public async Task<(bool Success, string Message, SellerVerificationStatusDto? Status)> SubmitAsync(
+        int userId,
+        string farmName,
+        string farmLocation,
+        string? notes,
+        IBrowserFile governmentIdFile,
+        IBrowserFile? rsbsaFile,
+        IBrowserFile? endorsementFile = null)
     {
-        if (document is null)
+        try
         {
-            return;
-        }
+            using var content = new MultipartFormDataContent();
+            content.Add(new StringContent(userId.ToString()), "UserId");
+            content.Add(new StringContent(farmName.Trim()), "FarmName");
+            content.Add(new StringContent(farmLocation.Trim()), "FarmLocation");
 
-        var fileContent = new ByteArrayContent(document.Content);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue(document.ContentType);
-        content.Add(fileContent, fieldName, Path.GetFileName(document.FileName));
+            if (!string.IsNullOrWhiteSpace(notes))
+                content.Add(new StringContent(notes.Trim()), "Notes");
+
+            await AddFileAsync(content, governmentIdFile, "GovernmentIdFile");
+
+            if (rsbsaFile is not null)
+                await AddFileAsync(content, rsbsaFile, "RsbsaFile");
+
+            if (endorsementFile is not null)
+                await AddFileAsync(content, endorsementFile, "EndorsementFile");
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var response = await _http.PostAsync("api/seller-verifications", content, cts.Token);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var error = await response.Content.ReadAsStringAsync(cts.Token);
+                return (false, string.IsNullOrWhiteSpace(error) ? "Verification upload failed." : error, null);
+            }
+
+            var status = await response.Content.ReadFromJsonAsync<SellerVerificationStatusDto>(cancellationToken: cts.Token);
+            return (true, "Documents uploaded and submitted for admin review.", status);
+        }
+        catch (OperationCanceledException)
+        {
+            return (false, "Upload timed out. Please try smaller image files (under 5 MB each).", null);
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Could not upload documents: {ex.Message}", null);
+        }
     }
+
+    private static async Task AddFileAsync(MultipartFormDataContent form, IBrowserFile file, string fieldName)
+    {
+        var memoryStream = new MemoryStream();
+        await using (var browserStream = file.OpenReadStream(MaxFileSizeBytes))
+        {
+            await browserStream.CopyToAsync(memoryStream);
+        }
+        memoryStream.Position = 0;
+
+        var streamContent = new StreamContent(memoryStream);
+        streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+            string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
+
+        form.Add(streamContent, fieldName, file.Name);
+    }
+}
+
+public sealed class SellerVerificationStatusDto
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string Status { get; set; } = "Pending";
+    public string? FarmName { get; set; }
+    public string? FarmLocation { get; set; }
+    public string? AdminRemarks { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? ReviewedAt { get; set; }
 }

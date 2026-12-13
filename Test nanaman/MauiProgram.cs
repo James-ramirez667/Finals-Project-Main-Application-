@@ -21,7 +21,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<Main_Application.Services.ProductService>();
         builder.Services.AddSingleton<Main_Application.Services.OrderService>();
         builder.Services.AddScoped<Main_Application.Services.AuthService>();
-        builder.Services.AddScoped<Main_Application.Services.SellerVerificationService>();
+        builder.Services.AddScoped<Main_Application.Services.SellerVerificationService>(serviceProvider =>
+            new Main_Application.Services.SellerVerificationService(
+                serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient("FarmApi")));
         builder.Services.AddSingleton<Main_Application.Services.ReceiptPdfService>();
 
 #if DEBUG

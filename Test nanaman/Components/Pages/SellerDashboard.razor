@@ -516,9 +516,12 @@
 @code {
     private bool isLoadingOrders;
     private bool isLoadingVerification = true;
-    private SellerVerificationStatus sellerVerificationStatus = new();
+    private SellerVerificationStatusDto sellerVerificationStatus = new();
     private string verificationLoadError = "";
-    private bool CanListProducts => sellerVerificationStatus.Status.Equals("Approved", StringComparison.OrdinalIgnoreCase);
+    private bool CanListProducts =>
+        string.Equals(sellerVerificationStatus?.Status, "Approved", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Auth.CurrentUser?.SellerStatus, "Approved", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Auth.CurrentUser?.Role, "Farmer / Producer", StringComparison.OrdinalIgnoreCase);
     private bool isDownloadingReceipt;
     private string? orderLoadError;
     private string? receiptDownloadErrorOrderId;
@@ -556,7 +559,9 @@
         Products.OnChange += HandleStateChanged;
         try
         {
-            sellerVerificationStatus = await Verification.GetStatusAsync(Auth.CurrentUser.UserId);
+            sellerVerificationStatus = await Verification.GetStatusAsync(Auth.CurrentUser.UserId)
+                           ?? new SellerVerificationStatusDto();
+
         }
         catch (HttpRequestException ex)
         {

@@ -45,7 +45,7 @@ public class UserSession
     public string Role { get; set; } = "";
     public string? DeliveryAddress { get; set; }
     public string? Municipality { get; set; }
-
+    public string SellerStatus { get; set; } = "None";
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
@@ -104,15 +104,32 @@ public class AuthService
             var response = await _http.PostAsJsonAsync("api/users/register", model);
             if (response.IsSuccessStatusCode)
             {
+                string warningMessage = "";
                 try
                 {
                     await SaveMobileNumberAsync(model.Email, model.MobileNumber.Trim());
-                    return (true, "");
                 }
                 catch (Exception ex)
                 {
-                    return (true, $"Your account was created, but this device could not save your mobile number: {ex.Message} Sign in to continue.");
+                    warningMessage = $"Your account was created, but this device could not save your mobile number: {ex.Message}";
                 }
+
+                var loginModel = new LoginModel
+                {
+                    Email = !string.IsNullOrWhiteSpace(model.Email) ? model.Email.Trim() : model.Username.Trim(),
+                    Password = model.Password,
+                    RememberMe = true
+                };
+
+                var (loginSuccess, loginError) = await LoginAsync(loginModel);
+                if (loginSuccess)
+                {
+                    return (true, warningMessage);
+                }
+
+                return (false, string.IsNullOrWhiteSpace(loginError)
+                    ? "Account created, but automatic sign-in failed. Please log in manually."
+                    : loginError);
             }
 
             var error = await response.Content.ReadAsStringAsync();
@@ -123,6 +140,7 @@ public class AuthService
             return (false, $"Connection failed: {ex.Message}");
         }
     }
+
     public async Task SaveDeliveryLocationAsync(string? deliveryAddress, string? municipality)
     {
         if (CurrentUser is null || string.IsNullOrWhiteSpace(deliveryAddress))
@@ -154,6 +172,62 @@ public class AuthService
 
         }
     }
+    public async Task RefreshSessionAsync()
+    {
+        if (CurrentUser is null) return;
+        try
+        {
+            var latest = await _http.GetAsync($"api/users/{CurrentUser.UserId}");
+            if (!latest.IsSuccessStatusCode)
+                return;
+
+            var rawJson = await latest.Content.ReadAsStringAsync();
+            var options = new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            };
+
+            UserSession? updatedUser = null;
+
+            using var doc = JsonDocument.Parse(rawJson);
+            if (doc.RootElement.TryGetProperty("user", out var userElement) &&
+                userElement.ValueKind == JsonValueKind.Object)
+            {
+                updatedUser = JsonSerializer.Deserialize<UserSession>(userElement.GetRawText(), options);
+            }
+            else
+            {
+                updatedUser = JsonSerializer.Deserialize<UserSession>(rawJson, options);
+            }
+
+            if (updatedUser is not null && updatedUser.UserId > 0)
+            {
+                if (string.IsNullOrWhiteSpace(updatedUser.MobileNumber))
+                {
+                    updatedUser.MobileNumber = GetMobileNumberFromAdditionalProperties(updatedUser);
+                }
+
+                if (string.IsNullOrWhiteSpace(updatedUser.MobileNumber))
+                {
+                    updatedUser.MobileNumber = CurrentUser.MobileNumber;
+                }
+
+                CurrentUser = updatedUser;
+
+                if (Preferences.Default.ContainsKey(RememberedSessionKey))
+                {
+                    Preferences.Default.Set(RememberedSessionKey, JsonSerializer.Serialize(CurrentUser));
+                }
+
+                OnAuthStateChanged?.Invoke();
+            }
+        }
+        catch
+        {
+
+        }
+    }
+
     public async Task<(bool Success, string ErrorMessage)> LoginAsync(LoginModel model)
     {
         if (string.IsNullOrWhiteSpace(model.Email) || !new SupportedEmailAddressAttribute().IsValid(model.Email))
@@ -211,35 +285,48 @@ public class AuthService
         }
     }
 
-    public async Task<(bool Success, string Message)> BecomeFarmerAsync()
+    public async Task<(bool Success, string Message)> RequestFarmerAccessAsync()
     {
         if (CurrentUser is null)
         {
-            return (false, "You must be signed in to upgrade your account.");
+            return (false, "You must be signed in to request farmer access.");
+        }
+
+        if (string.Equals(CurrentUser.SellerStatus, "Pending", StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, "Your farmer access request is already pending admin review.");
         }
 
         try
         {
-            var response = await _http.PostAsync($"api/users/{CurrentUser.UserId}/become-farmer", null);
+            using var response = await _http.PostAsync($"api/users/{CurrentUser.UserId}/become-farmer", null);
             if (response.IsSuccessStatusCode)
             {
-                var updated = await response.Content.ReadFromJsonAsync<UserSession>();
-                if (updated is not null)
+                var result = await response.Content.ReadFromJsonAsync<UserSession>();
+                if (result is null || string.IsNullOrWhiteSpace(result.SellerStatus))
                 {
-                    if (string.IsNullOrWhiteSpace(updated.MobileNumber))
-                    {
-                        updated.MobileNumber = CurrentUser.MobileNumber;
-                    }
-
-                    CurrentUser = updated;
-                    OnAuthStateChanged?.Invoke(); // Refreshes header & unlocks Seller Portal immediately
+                    return (false, "The request was accepted, but the API response did not include its status. Refresh your account before submitting again.");
                 }
 
-                return (true, "Your account is now a Farmer / Producer! You can now access the Seller Portal.");
+                CurrentUser.Role = result.Role;
+                CurrentUser.SellerStatus = result.SellerStatus;
+                if (Preferences.Default.ContainsKey(RememberedSessionKey))
+                {
+                    Preferences.Default.Set(RememberedSessionKey, JsonSerializer.Serialize(CurrentUser));
+                }
+
+                OnAuthStateChanged?.Invoke();
+                return (true, result.SellerStatus.Equals("Pending", StringComparison.OrdinalIgnoreCase)
+                    ? "Your request was sent to the admin team for review."
+                    : result.SellerStatus.Equals("Approved", StringComparison.OrdinalIgnoreCase)
+                        ? "Your account is already approved as a Farmer / Producer."
+                        : $"The API returned status: {result.SellerStatus}.");
             }
 
             var errorText = await response.Content.ReadAsStringAsync();
-            return (false, string.IsNullOrWhiteSpace(errorText) ? "Could not upgrade account." : errorText);
+            return (false, string.IsNullOrWhiteSpace(errorText)
+                ? $"Could not submit request (HTTP {(int)response.StatusCode} {response.ReasonPhrase})."
+                : errorText.Trim('"'));
         }
         catch (Exception ex)
         {
@@ -275,6 +362,10 @@ public class AuthService
                 if (updated is not null)
                 {
                     CurrentUser = updated;
+                    if (Preferences.Default.ContainsKey(RememberedSessionKey))
+                    {
+                        Preferences.Default.Set(RememberedSessionKey, JsonSerializer.Serialize(CurrentUser));
+                    }
                     OnAuthStateChanged?.Invoke();
                 }
                 return (true, "Your personal information has been saved.");

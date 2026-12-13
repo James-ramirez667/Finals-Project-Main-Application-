@@ -171,7 +171,7 @@
             </div>
 
             <div class="marketplace-product-grid">
-                @foreach (var product in GetFilteredProducts())
+                @foreach (var product in PagedProducts)
                 {
                     <article class="market-product-card">
 
@@ -256,6 +256,55 @@
                     </article>
                 }
             </div>
+
+            @if (TotalFilteredCount > 0)
+            {
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 1.75rem; padding: 1rem 1.25rem; background: #ffffff; border: 1px solid #e6e2d6; border-radius: 14px;">
+                    <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.9rem; color: #5c5a52;">
+                        <span>
+                            Showing <strong>@PageStartItem–@PageEndItem</strong> of <strong>@TotalFilteredCount</strong> products
+                        </span>
+
+                        <select value="@pageSize"
+                                @onchange="OnPageSizeChanged"
+                                style="padding: 0.35rem 0.65rem; border-radius: 8px; border: 1px solid #d6d2c4; background: #faf8f2; color: #1f2918; font-size: 0.85rem;">
+                            <option value="8">8 / page</option>
+                            <option value="12">12 / page</option>
+                            <option value="24">24 / page</option>
+                        </select>
+                    </div>
+
+                    @if (TotalPages > 1)
+                    {
+                        <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                            <button type="button"
+                                    disabled="@(currentPage <= 1)"
+                                    @onclick="() => GoToPage(currentPage - 1)"
+                                    style="padding: 0.45rem 0.85rem; border-radius: 999px; border: 1px solid #d6d2c4; background: @(currentPage <= 1 ? "#f3f1ea" : "#faf8f2"); color: @(currentPage <= 1 ? "#9ca3af" : "#1f2918"); font-weight: 600; font-size: 0.85rem; cursor: @(currentPage <= 1 ? "not-allowed" : "pointer");">
+                                ← Prev
+                            </button>
+
+                            @for (int p = 1; p <= TotalPages; p++)
+                            {
+                                var pageNumber = p;
+                                bool isActive = pageNumber == currentPage;
+                                <button type="button"
+                                        @onclick="() => GoToPage(pageNumber)"
+                                        style="min-width: 2.1rem; height: 2.1rem; padding: 0 0.55rem; border-radius: 999px; border: 1px solid @(isActive ? "#2d3b22" : "#d6d2c4"); background: @(isActive ? "#2d3b22" : "#ffffff"); color: @(isActive ? "#ffffff" : "#1f2918"); font-weight: 600; font-size: 0.85rem; cursor: pointer;">
+                                    @pageNumber
+                                </button>
+                            }
+
+                            <button type="button"
+                                    disabled="@(currentPage >= TotalPages)"
+                                    @onclick="() => GoToPage(currentPage + 1)"
+                                    style="padding: 0.45rem 0.85rem; border-radius: 999px; border: 1px solid #d6d2c4; background: @(currentPage >= TotalPages ? "#f3f1ea" : "#faf8f2"); color: @(currentPage >= TotalPages ? "#9ca3af" : "#1f2918"); font-weight: 600; font-size: 0.85rem; cursor: @(currentPage >= TotalPages ? "not-allowed" : "pointer");">
+                                Next →
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
 
             @if (!GetFilteredProducts().Any())
             {
@@ -379,10 +428,47 @@
 </div>
 
 @code {
-    private string SearchTerm = "";
+    private string _searchTerm = "";
+    private string SearchTerm
+    {
+        get => _searchTerm;
+        set
+        {
+            _searchTerm = value;
+            currentPage = 1;
+        }
+    }
+
     private string SelectedCategory = "All";
-    private string SortOrder = "Featured";
+
+    private string _sortOrder = "Featured";
+    private string SortOrder
+    {
+        get => _sortOrder;
+        set
+        {
+            _sortOrder = value;
+            currentPage = 1;
+        }
+    }
+
+    private int currentPage = 1;
+    private int pageSize = 8;
     private bool ShowCart = false;
+
+    private int TotalFilteredCount => GetFilteredProducts().Count();
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(TotalFilteredCount / (double)pageSize));
+
+    private IEnumerable<Product> PagedProducts =>
+        GetFilteredProducts()
+            .Skip((Math.Clamp(currentPage, 1, TotalPages) - 1) * pageSize)
+            .Take(pageSize);
+
+    private int PageStartItem => TotalFilteredCount == 0
+        ? 0
+        : ((Math.Clamp(currentPage, 1, TotalPages) - 1) * pageSize) + 1;
+
+    private int PageEndItem => Math.Min(Math.Clamp(currentPage, 1, TotalPages) * pageSize, TotalFilteredCount);
 
     private readonly List<string> Categories = new()
     {
@@ -409,6 +495,20 @@
         if (current < product.Stock)
         {
             Quantities[product.Id] = current + 1;
+        }
+    }
+
+    private void GoToPage(int page)
+    {
+        currentPage = Math.Clamp(page, 1, TotalPages);
+    }
+
+    private void OnPageSizeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var newSize) && newSize > 0)
+        {
+            pageSize = newSize;
+            currentPage = 1;
         }
     }
 
@@ -473,6 +573,7 @@
     private void SelectCategory(string category)
     {
         SelectedCategory = category;
+        currentPage = 1;
     }
 
     private void ResetFilters()
@@ -480,6 +581,7 @@
         SelectedCategory = "All";
         SearchTerm = "";
         SortOrder = "Featured";
+        currentPage = 1;
     }
 
     private int GetQuantity(int id)

@@ -103,18 +103,36 @@
                                     <span style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; color: #5c6b4d; text-transform: uppercase;">
                                         SELLER ACCESS
                                     </span>
-                                    <h2 style="margin: 0.25rem 0 0.4rem; font-size: 1.25rem; color: #1f2918;">Become a Farmer / Producer</h2>
+                                    <h2 style="margin: 0.25rem 0 0.4rem; font-size: 1.25rem; color: #1f2918;">
+                                        @(IsFarmerRequestPending ? "Farmer Request Pending Approval" : "Become a Farmer / Producer")
+                                    </h2>
                                     <p style="margin: 0; font-size: 0.9rem; color: #6b685e;">
-                                        List your fresh harvests on the FairField Marketplace, upload produce photos, manage your own inventory, and receive customer orders directly while keeping all buyer features.
+                                        @(IsFarmerRequestPending
+                                            ? "Your request to become a farmer has been sent to the admin team. Click Refresh Status to check if your account has been approved."
+                                            : "List your fresh harvests on the FairField Marketplace, upload produce photos, manage your own inventory, and receive customer orders directly while keeping all buyer features.")
                                     </p>
                                 </div>
 
-                                <button type="button"
-                                        disabled="@isUpgradingRole"
-                                        @onclick="UpgradeToFarmer"
-                                        style="background: #2d3b22; color: #ffffff; border: none; padding: 0.75rem 1.35rem; border-radius: 999px; font-weight: 600; cursor: pointer; white-space: nowrap;">
-                                    @(isUpgradingRole ? "Upgrading account..." : "🌱 Become a Farmer ↗")
-                                </button>
+                                @if (IsFarmerRequestPending)
+                                {
+                                    <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+                                        <button type="button"
+                                                disabled="@isCheckingStatus"
+                                                @onclick="RefreshFarmerStatus"
+                                                style="background: #2d3b22; color: #ffffff; border: none; padding: 0.75rem 1.35rem; border-radius: 999px; font-weight: 600; cursor: pointer; white-space: nowrap;">
+                                            @(isCheckingStatus ? "Checking..." : "Refresh Status")
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <button type="button"
+                                            disabled="@isUpgradingRole"
+                                            @onclick="UpgradeToFarmer"
+                                            style="background: #2d3b22; color: #ffffff; border: none; padding: 0.75rem 1.35rem; border-radius: 999px; font-weight: 600; cursor: pointer; white-space: nowrap;">
+                                        @(isUpgradingRole ? "Submitting request..." : "🌱 Become a Farmer ↗")
+                                    </button>
+                                }
                             </div>
 
                             @if (!string.IsNullOrWhiteSpace(roleMessage))
@@ -150,6 +168,7 @@
                             </div>
                         }
                     </section>
+
                     <section class="account-settings-panel account-settings-summary" id="account-settings">
                         <div class="account-panel-heading">
                             <span class="section-kicker">SETTINGS</span>
@@ -172,13 +191,24 @@
     private bool isSavingProfile;
     private bool profileSaved;
     private string profileMessage = "";
+    private bool isCheckingStatus;
     private bool isUpgradingRole;
     private bool roleUpgradeSuccess;
     private string roleMessage = "";
+    private bool IsFarmerRequestPending =>
+    string.Equals(Auth.CurrentUser?.SellerStatus, "Pending", StringComparison.OrdinalIgnoreCase);
+    private bool IsSellerVerified =>
+    string.Equals(Auth.CurrentUser?.Role, "Farmer / Producer", StringComparison.OrdinalIgnoreCase);
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         Auth.OnAuthStateChanged += HandleAuthChanged;
+
+        if (Auth.CurrentUser is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
 
         profile.FirstName = Auth.CurrentUser.FirstName;
         profile.LastName = Auth.CurrentUser.LastName;
@@ -186,6 +216,7 @@
         profile.DeliveryAddress = Auth.CurrentUser.DeliveryAddress ?? "";
         profile.Municipality = Auth.CurrentUser.Municipality ?? "Numancia";
 
+        await Auth.RefreshSessionAsync();
     }
 
     private async Task UpgradeToFarmer()
@@ -193,12 +224,40 @@
         roleMessage = "";
         isUpgradingRole = true;
 
-        var (success, message) = await Auth.BecomeFarmerAsync();
+        var (success, message) = await Auth.RequestFarmerAccessAsync();
 
         isUpgradingRole = false;
         roleUpgradeSuccess = success;
         roleMessage = message;
     }
+
+    private async Task RefreshFarmerStatus()
+    {
+        roleMessage = "";
+        isCheckingStatus = true;
+
+        await Auth.RefreshSessionAsync();
+
+        isCheckingStatus = false;
+
+        if (Auth.CurrentUser?.Role == "Farmer / Producer")
+        {
+            roleUpgradeSuccess = true;
+            roleMessage = "Your farmer request has been approved! Seller functions are now unlocked.";
+        }
+        else if (string.Equals(Auth.CurrentUser?.SellerStatus, "Declined", StringComparison.OrdinalIgnoreCase))
+        {
+            roleUpgradeSuccess = false;
+            roleMessage = "Your previous farmer request was declined. You may submit a new request.";
+        }
+        else
+        {
+            roleUpgradeSuccess = true;
+            roleMessage = "Your request is still pending admin review.";
+        }
+    }
+
+    private void ContinueEligibility() => Navigation.NavigateTo("/seller/eligibility");
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

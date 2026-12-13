@@ -54,6 +54,15 @@
                     </div>
 
                     <InputRadioGroup @bind-Value="registration.AccountType">
+                        @if (registration.AccountType == "Farmer / Producer")
+                        {
+                            @if (registration.AccountType == "Farmer / Producer")
+                            {
+                                <div style="margin-top: -0.25rem; margin-bottom: 1.1rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: #f0f4eb; color: #2d3b22; font-size: 0.85rem;">
+                                    🌱 Your farmer request will be submitted to the admin team for approval. During review, you will stay signed in with full buyer access.
+                                </div>
+                            }
+                        }
                         <div class="account-type-options">
                             <label class="account-type-option">
                                 <InputRadio Value="@("Consumer")" />
@@ -221,9 +230,10 @@
 
         isSubmitting = false;
 
-        if (result.Success && string.IsNullOrWhiteSpace(result.ErrorMessage))
+        if (result.Success)
         {
-            Navigation.NavigateTo("/login");
+            Navigation.NavigateTo("/marketplace", replace: true);
+            return;
         }
         else
         {
