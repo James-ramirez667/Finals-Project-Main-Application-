@@ -59,7 +59,7 @@
                             @if (registration.AccountType == "Farmer / Producer")
                             {
                                 <div style="margin-top: -0.25rem; margin-bottom: 1.1rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: #f0f4eb; color: #2d3b22; font-size: 0.85rem;">
-                                    🌱 Your farmer request will be submitted to the admin team for approval. During review, you will stay signed in with full buyer access.
+                                    🌱 After creating your account, you will be redirected to the Seller Eligibility &amp; Verification page to submit your documents for admin approval.
                                 </div>
                             }
                         }
@@ -232,7 +232,14 @@
 
         if (result.Success)
         {
-            Navigation.NavigateTo("/marketplace", replace: true);
+            if (registration.AccountType == "Farmer / Producer")
+            {
+                Navigation.NavigateTo("/seller/eligibility", replace: true);
+            }
+            else
+            {
+                Navigation.NavigateTo("/marketplace", replace: true);
+            }
             return;
         }
         else

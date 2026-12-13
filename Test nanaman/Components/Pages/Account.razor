@@ -219,16 +219,9 @@
         await Auth.RefreshSessionAsync();
     }
 
-    private async Task UpgradeToFarmer()
+    private void UpgradeToFarmer()
     {
-        roleMessage = "";
-        isUpgradingRole = true;
-
-        var (success, message) = await Auth.RequestFarmerAccessAsync();
-
-        isUpgradingRole = false;
-        roleUpgradeSuccess = success;
-        roleMessage = message;
+        Navigation.NavigateTo("/seller/eligibility");
     }
 
     private async Task RefreshFarmerStatus()
