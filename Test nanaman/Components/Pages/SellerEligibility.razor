@@ -11,15 +11,15 @@
 <div class="dashboard-page">
     <header class="dashboard-header">
         <div>
-            <a href="/seller" style="display: inline-flex; align-items: center; gap: 0.4rem; color: #4f5446; text-decoration: none; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.65rem; padding: 0.35rem 0.85rem; border: 1px solid #d6d2c4; border-radius: 999px; background: #ffffff;">
-                ← Back to Seller Dashboard
+            <a href="@(IsApprovedSeller ? "/seller" : "/account")"
+                style="display: inline-flex; align-items: center; gap: 0.4rem; color: #4f5446; text-decoration: none; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.65rem; padding: 0.35rem 0.85rem; border: 1px solid #d6d2c4; border-radius: 999px; background: #ffffff;">
+                @(IsApprovedSeller ? "← Back to Seller Dashboard" : "← Back to Account")
             </a>
             <span class="page-kicker" style="display: block;">SELLER VERIFICATION</span>
             <h1>Seller eligibility</h1>
             <p>Submit your details and supporting documents for review before listing produce.</p>
         </div>
     </header>
-
     <section class="dashboard-panel" style="margin-bottom: 1.25rem;">
         <span class="panel-kicker">APPLICATION STATUS</span>
         <h2 style="text-transform: capitalize;">@(isLoading ? "Checking status…" : DisplayStatus(verificationStatus.Status))</h2>
@@ -131,6 +131,10 @@
     private string? pageMessage;
     private string? documentMessage;
     private bool submissionSucceeded;
+
+    private bool IsApprovedSeller =>
+    string.Equals(Auth.CurrentUser?.Role, "Farmer / Producer", StringComparison.OrdinalIgnoreCase) ||
+    string.Equals(Auth.CurrentUser?.SellerStatus, "Approved", StringComparison.OrdinalIgnoreCase);
 
     private const long MaxAllowedFileBytes = 5 * 1024 * 1024; // 5 MB
 
