@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Maui.Storage;
 
 namespace Main_Application.Services;
 
@@ -40,9 +40,9 @@ public sealed class SellerVerificationService
         string contactNumber,
         string geographicAddress,
         string governmentIdType,
-        IBrowserFile governmentIdFile,
-        IBrowserFile? rsbsaFile = null,
-        IBrowserFile? endorsementFile = null)
+        FileResult governmentIdFile,
+        FileResult? rsbsaFile = null,
+        FileResult? endorsementFile = null)
     {
         try
         {
@@ -53,13 +53,23 @@ public sealed class SellerVerificationService
             content.Add(new StringContent(geographicAddress.Trim()), "GeographicAddress");
             content.Add(new StringContent(governmentIdType.Trim()), "GovernmentIdType");
 
-            await AddFileSafelyAsync(content, governmentIdFile, "GovernmentIdFile");
+            var govError = await AddPickedFileAsync(content, governmentIdFile, "GovernmentIdFile", "Government ID");
+            if (govError is not null)
+                return (false, govError, null);
 
             if (rsbsaFile is not null)
-                await AddFileSafelyAsync(content, rsbsaFile, "RsbsaFile");
+            {
+                var rsbsaError = await AddPickedFileAsync(content, rsbsaFile, "RsbsaFile", "RSBSA document");
+                if (rsbsaError is not null)
+                    return (false, rsbsaError, null);
+            }
 
             if (endorsementFile is not null)
-                await AddFileSafelyAsync(content, endorsementFile, "EndorsementFile");
+            {
+                var endError = await AddPickedFileAsync(content, endorsementFile, "EndorsementFile", "Certification document");
+                if (endError is not null)
+                    return (false, endError, null);
+            }
 
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             var response = await _http.PostAsync("api/seller-verifications", content, cts.Token);
@@ -75,7 +85,7 @@ public sealed class SellerVerificationService
         }
         catch (IOException)
         {
-            return (false, "One of the selected files is too large (max 15 MB per file) or could not be read. Please choose a smaller image.", null);
+            return (false, "One of the selected files could not be read. Please pick a smaller image.", null);
         }
         catch (OperationCanceledException)
         {
@@ -87,41 +97,29 @@ public sealed class SellerVerificationService
         }
     }
 
-    private static async Task AddFileSafelyAsync(MultipartFormDataContent form, IBrowserFile file, string fieldName)
+    private static async Task<string?> AddPickedFileAsync(
+        MultipartFormDataContent form,
+        FileResult file,
+        string fieldName,
+        string label)
     {
-        IBrowserFile fileToUpload = file;
-
-        // Downscale large camera photos (JPG/PNG/WEBP) to max 1600px to prevent WebView memory spikes
-        if (file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) &&
-            !file.ContentType.Equals("image/svg+xml", StringComparison.OrdinalIgnoreCase) &&
-            file.Size > 1024 * 1024)
-        {
-            try
-            {
-                fileToUpload = await file.RequestImageFileAsync("image/jpeg", 1600, 1600);
-            }
-            catch
-            {
-                fileToUpload = file;
-            }
-        }
+        await using var sourceStream = await file.OpenReadAsync();
+        if (sourceStream.CanSeek && sourceStream.Length > MaxFileSizeBytes)
+            return $"{label} exceeds the 15 MB limit. Please select a smaller file.";
 
         var memoryStream = new MemoryStream();
-        await using (var browserStream = fileToUpload.OpenReadStream(MaxFileSizeBytes))
-        {
-            await browserStream.CopyToAsync(memoryStream);
-        }
+        await sourceStream.CopyToAsync(memoryStream);
+        if (memoryStream.Length > MaxFileSizeBytes)
+            return $"{label} exceeds the 15 MB limit. Please select a smaller file.";
+
         memoryStream.Position = 0;
 
         var streamContent = new StreamContent(memoryStream);
         streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-            string.IsNullOrWhiteSpace(fileToUpload.ContentType) ? "application/octet-stream" : fileToUpload.ContentType);
+            string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
 
-        var fileName = fileToUpload != file && !file.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
-            ? Path.ChangeExtension(file.Name, ".jpg")
-            : file.Name;
-
-        form.Add(streamContent, fieldName, fileName);
+        form.Add(streamContent, fieldName, file.FileName);
+        return null;
     }
 }
 

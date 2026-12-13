@@ -2,6 +2,7 @@
 @layout Main_Application.Components.Layout.SellerLayout
 @using Main_Application.Services
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Maui.Storage
 @inject AuthService Auth
 @inject NavigationManager Navigation
 @inject SellerVerificationService Verification
@@ -86,24 +87,36 @@
                 </div>
                 <div>
                     <label style="display: block; font-weight: 600; margin-bottom: 0.3rem;">ID image or PDF *</label>
-                    <InputFile OnChange="OnGovernmentIdSelected" accept="image/jpeg,image/png,application/pdf" />
-                    <small style="display: block; color: #6b685e;">@(governmentIdFile?.Name ?? "JPG, PNG, or PDF; up to 5 MB")</small>
+                    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                        <button type="button" @onclick='() => PickDocumentAsync("gov")' style="background: #faf8f2; color: #2d3b22; border: 1px solid #d6d2c4; padding: 0.5rem 0.9rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">
+                            Choose File
+                        </button>
+                        <small style="color: #6b685e;">@(governmentIdFile?.FileName ?? "JPG, PNG, or PDF; up to 15 MB")</small>
+                    </div>
                 </div>
                 <div>
                     <label style="display: block; font-weight: 600; margin-bottom: 0.3rem;">RSBSA confirmation (if available)</label>
-                    <InputFile OnChange="OnRsbsaSelected" accept="image/jpeg,image/png,application/pdf" />
-                    <small style="display: block; color: #6b685e;">@(rsbsaFile?.Name ?? "Optional if you provide the alternative proof below")</small>
+                    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                        <button type="button" @onclick='() => PickDocumentAsync("rsbsa")' style="background: #faf8f2; color: #2d3b22; border: 1px solid #d6d2c4; padding: 0.5rem 0.9rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">
+                            Choose File
+                        </button>
+                        <small style="color: #6b685e;">@(rsbsaFile?.FileName ?? "Optional if you provide the alternative proof below")</small>
+                    </div>
                 </div>
                 <div>
                     <label style="display: block; font-weight: 600; margin-bottom: 0.3rem;">Agriculture office / farmers’ organization certification or referral *</label>
-                    <InputFile OnChange="OnEndorsementSelected" accept="image/jpeg,image/png,application/pdf" />
-                    <small style="display: block; color: #6b685e;">@(endorsementFile?.Name ?? "Required if you do not provide RSBSA confirmation.")</small>
+                    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                        <button type="button" @onclick='() => PickDocumentAsync("endorsement")' style="background: #faf8f2; color: #2d3b22; border: 1px solid #d6d2c4; padding: 0.5rem 0.9rem; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer;">
+                            Choose File
+                        </button>
+                        <small style="color: #6b685e;">@(endorsementFile?.FileName ?? "Required if you do not provide RSBSA confirmation.")</small>
+                    </div>
                 </div>
             </div>
 
             @if (!string.IsNullOrWhiteSpace(documentMessage))
             {
-                <p role="alert" style="color: #991b1b;">@documentMessage</p>
+                <p role="alert" style="color: #991b1b; margin-top: 0.75rem;">@documentMessage</p>
             }
 
             <p style="font-size: 0.82rem; color: #6b685e; margin-top: 1rem;">Your documents contain sensitive personal information. They will be sent for seller verification; submit only through this secure account and do not upload unrelated documents.</p>
@@ -121,9 +134,9 @@
     private string geographicAddress = "";
     private string governmentIdType = "";
 
-    private IBrowserFile? governmentIdFile;
-    private IBrowserFile? rsbsaFile;
-    private IBrowserFile? endorsementFile;
+    private FileResult? governmentIdFile;
+    private FileResult? rsbsaFile;
+    private FileResult? endorsementFile;
 
     private EditContext editContext = default!;
     private bool isLoading = true;
@@ -135,8 +148,6 @@
     private bool IsApprovedSeller =>
         string.Equals(Auth.CurrentUser?.Role, "Farmer / Producer", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Auth.CurrentUser?.SellerStatus, "Approved", StringComparison.OrdinalIgnoreCase);
-
-    private const long MaxAllowedFileBytes = 15 * 1024 * 1024;
 
     protected override async Task OnInitializedAsync()
     {
@@ -159,43 +170,36 @@
         isLoading = false;
     }
 
-    private void OnGovernmentIdSelected(InputFileChangeEventArgs e)
+    private async Task PickDocumentAsync(string slot)
     {
         documentMessage = null;
-        var file = e.File;
-        if (file.Size > MaxAllowedFileBytes)
-        {
-            documentMessage = "Government ID file exceeds 5 MB. Please choose a smaller image or PDF.";
-            governmentIdFile = null;
-            return;
-        }
-        governmentIdFile = file;
-    }
 
-    private void OnRsbsaSelected(InputFileChangeEventArgs e)
-    {
-        documentMessage = null;
-        var file = e.File;
-        if (file.Size > MaxAllowedFileBytes)
+        try
         {
-            documentMessage = "RSBSA document exceeds 5 MB. Please choose a smaller image or PDF.";
-            rsbsaFile = null;
-            return;
-        }
-        rsbsaFile = file;
-    }
+            var customTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+            {
+                { DevicePlatform.WinUI, new[] { ".jpg", ".jpeg", ".png", ".pdf" } },
+                { DevicePlatform.Android, new[] { "image/jpeg", "image/png", "application/pdf" } },
+                { DevicePlatform.iOS, new[] { "public.jpeg", "public.png", "com.adobe.pdf" } }
+            });
 
-    private void OnEndorsementSelected(InputFileChangeEventArgs e)
-    {
-        documentMessage = null;
-        var file = e.File;
-        if (file.Size > MaxAllowedFileBytes)
-        {
-            documentMessage = "Endorsement file exceeds 5 MB. Please choose a smaller image or PDF.";
-            endorsementFile = null;
-            return;
+            var result = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Select verification document (JPG, PNG, or PDF)",
+                FileTypes = customTypes
+            });
+
+            if (result is null)
+                return;
+
+            if (slot == "gov") governmentIdFile = result;
+            else if (slot == "rsbsa") rsbsaFile = result;
+            else if (slot == "endorsement") endorsementFile = result;
         }
-        endorsementFile = file;
+        catch (Exception ex)
+        {
+            documentMessage = $"Could not open file picker: {ex.Message}";
+        }
     }
 
     private static string DisplayStatus(string status) => status switch
