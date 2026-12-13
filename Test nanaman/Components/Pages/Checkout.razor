@@ -1,6 +1,7 @@
 ﻿@page "/checkout"
 @using Main_Application.Services
 @implements IDisposable
+@inject IHttpClientFactory HttpClientFactory
 @inject CartService Cart
 @inject AuthService Auth
 @inject NavigationManager Navigation
@@ -94,10 +95,22 @@
 
                         <div class="checkout-fields">
                             <div class="checkout-field">
-                                <label>Full Name</label>
-                                <input @bind="fullName" placeholder="Enter your full name" />
-                            </div>
+                                <label for="checkout-municipality">Municipality</label>
+                                <select id="checkout-municipality" @bind="municipality">
+                                    <option value="">Select municipality...</option>
+                                    @foreach (var rate in DeliveryRates)
+                                    {
+                                        <option value="@rate.Key">@rate.Key (₱@rate.Value.ToString("N2"))</option>
+                                    }
+                                </select>
 
+                                @if (!string.IsNullOrWhiteSpace(rateFallbackMessage))
+                                {
+                                    <small style="display: block; margin-top: 0.45rem; padding: 0.55rem 0.75rem; border-radius: 8px; background: #fef3c7; border: 1px solid #fde68a; color: #92400e; font-size: 0.8rem; font-weight: 500;">
+                                        ⚠️ @rateFallbackMessage
+                                    </small>
+                                }
+                            </div>
                             <div class="checkout-field">
                                 <label>Email Address</label>
                                 <input type="email" @bind="email" placeholder="example@email.com" />
@@ -376,6 +389,7 @@
     private bool isSubmitting = false;
     private bool isDownloadingReceipt;
     private bool receiptDownloaded;
+    private string rateFallbackMessage = "";
 
     private readonly Dictionary<string, decimal> DeliveryRates = new()
     {
@@ -418,7 +432,7 @@
 
     private decimal Total => Subtotal + DeliveryFee;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         if (!Auth.IsLoggedIn)
         {
@@ -439,8 +453,40 @@
                 municipality = Auth.CurrentUser.Municipality;
         }
 
+        try
+        {
+            rateFallbackMessage = "";
+            var http = HttpClientFactory.CreateClient("FarmApi");
+            var liveRates = await http.GetFromJsonAsync<List<CheckoutDeliveryRateDto>>("api/delivery-rates");
+
+            if (liveRates is { Count: > 0 })
+            {
+                DeliveryRates.Clear();
+                foreach (var r in liveRates.Where(x => x.IsActive))
+                {
+                    DeliveryRates[r.Municipality] = r.Fee;
+                }
+            }
+            else
+            {
+                rateFallbackMessage = "Live delivery rates were unavailable. Using standard Aklan delivery rates.";
+            }
+        }
+        catch
+        {
+            rateFallbackMessage = "Unable to connect to the server for live delivery rates. Using standard Aklan delivery rates.";
+        }
+
         Cart.OnChange += HandleCartChanged;
     }
+
+    private sealed class CheckoutDeliveryRateDto
+    {
+        public string Municipality { get; set; } = "";
+        public decimal Fee { get; set; }
+        public bool IsActive { get; set; }
+    }
+
 
     private void OnCheckoutPhoneInput(ChangeEventArgs e)
     {

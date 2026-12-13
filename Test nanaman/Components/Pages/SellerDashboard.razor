@@ -188,7 +188,7 @@
                             <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; flex-wrap: wrap; gap: 0.75rem;">
                                 <label style="display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; cursor: pointer;">
                                     <input type="checkbox" @bind="requestFeatured" />
-                                    <span>Request <strong>Popular / Featured</strong> badge <small style="color: #787569;">(Requires admin approval)</small></span>
+                                    <span>Request <strong>Featured</strong> badge <small style="color: #787569;">(Requires admin approval)</small></span>
                                 </label>
 
                                 <button type="button"
@@ -236,7 +236,7 @@
                                                 @if (item.Featured)
                                                 {
                                                     <span style="font-size: 0.7rem; background: #f3c64f; color: #1f2918; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px;">
-                                                        POPULAR
+                                                        FEATURED
                                                     </span>
                                                 }
                                                 else if (item.FeaturedRequestStatus == "Pending")
