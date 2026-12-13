@@ -136,7 +136,7 @@
         string.Equals(Auth.CurrentUser?.Role, "Farmer / Producer", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Auth.CurrentUser?.SellerStatus, "Approved", StringComparison.OrdinalIgnoreCase);
 
-    private const long MaxAllowedFileBytes = 5 * 1024 * 1024; // 5 MB
+    private const long MaxAllowedFileBytes = 15 * 1024 * 1024;
 
     protected override async Task OnInitializedAsync()
     {

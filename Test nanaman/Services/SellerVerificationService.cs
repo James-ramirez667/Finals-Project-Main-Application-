@@ -7,7 +7,7 @@ namespace Main_Application.Services;
 public sealed class SellerVerificationService
 {
     private readonly HttpClient _http;
-    private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB per document
+    private const long MaxFileSizeBytes = 15 * 1024 * 1024;
 
     public SellerVerificationService(HttpClient http)
     {
@@ -53,15 +53,15 @@ public sealed class SellerVerificationService
             content.Add(new StringContent(geographicAddress.Trim()), "GeographicAddress");
             content.Add(new StringContent(governmentIdType.Trim()), "GovernmentIdType");
 
-            await AddFileAsync(content, governmentIdFile, "GovernmentIdFile");
+            await AddFileSafelyAsync(content, governmentIdFile, "GovernmentIdFile");
 
             if (rsbsaFile is not null)
-                await AddFileAsync(content, rsbsaFile, "RsbsaFile");
+                await AddFileSafelyAsync(content, rsbsaFile, "RsbsaFile");
 
             if (endorsementFile is not null)
-                await AddFileAsync(content, endorsementFile, "EndorsementFile");
+                await AddFileSafelyAsync(content, endorsementFile, "EndorsementFile");
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             var response = await _http.PostAsync("api/seller-verifications", content, cts.Token);
 
             if (!response.IsSuccessStatusCode)
@@ -73,9 +73,13 @@ public sealed class SellerVerificationService
             var status = await response.Content.ReadFromJsonAsync<SellerVerificationStatusDto>(cancellationToken: cts.Token);
             return (true, "Documents uploaded and submitted for admin review.", status);
         }
+        catch (IOException)
+        {
+            return (false, "One of the selected files is too large (max 15 MB per file) or could not be read. Please choose a smaller image.", null);
+        }
         catch (OperationCanceledException)
         {
-            return (false, "Upload timed out. Please try smaller image files (under 5 MB each).", null);
+            return (false, "Upload timed out. Check your connection or try smaller image files.", null);
         }
         catch (Exception ex)
         {
@@ -83,10 +87,27 @@ public sealed class SellerVerificationService
         }
     }
 
-    private static async Task AddFileAsync(MultipartFormDataContent form, IBrowserFile file, string fieldName)
+    private static async Task AddFileSafelyAsync(MultipartFormDataContent form, IBrowserFile file, string fieldName)
     {
+        IBrowserFile fileToUpload = file;
+
+        // Downscale large camera photos (JPG/PNG/WEBP) to max 1600px to prevent WebView memory spikes
+        if (file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) &&
+            !file.ContentType.Equals("image/svg+xml", StringComparison.OrdinalIgnoreCase) &&
+            file.Size > 1024 * 1024)
+        {
+            try
+            {
+                fileToUpload = await file.RequestImageFileAsync("image/jpeg", 1600, 1600);
+            }
+            catch
+            {
+                fileToUpload = file;
+            }
+        }
+
         var memoryStream = new MemoryStream();
-        await using (var browserStream = file.OpenReadStream(MaxFileSizeBytes))
+        await using (var browserStream = fileToUpload.OpenReadStream(MaxFileSizeBytes))
         {
             await browserStream.CopyToAsync(memoryStream);
         }
@@ -94,9 +115,13 @@ public sealed class SellerVerificationService
 
         var streamContent = new StreamContent(memoryStream);
         streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-            string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
+            string.IsNullOrWhiteSpace(fileToUpload.ContentType) ? "application/octet-stream" : fileToUpload.ContentType);
 
-        form.Add(streamContent, fieldName, file.Name);
+        var fileName = fileToUpload != file && !file.Name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+            ? Path.ChangeExtension(file.Name, ".jpg")
+            : file.Name;
+
+        form.Add(streamContent, fieldName, fileName);
     }
 }
 
