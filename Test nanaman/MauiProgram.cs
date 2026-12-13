@@ -21,6 +21,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<Main_Application.Services.ProductService>();
         builder.Services.AddSingleton<Main_Application.Services.OrderService>();
         builder.Services.AddScoped<Main_Application.Services.AuthService>();
+        builder.Services.AddScoped<Main_Application.Services.SellerVerificationService>();
         builder.Services.AddSingleton<Main_Application.Services.ReceiptPdfService>();
 
 #if DEBUG
@@ -36,12 +37,7 @@ public static class MauiProgram
             client.Timeout = TimeSpan.FromSeconds(60);
             client.DefaultRequestVersion = System.Net.HttpVersion.Version11;
             client.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact;
-        })
-        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-        {
-            ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true
         });
-
 
         return builder.Build();
     }

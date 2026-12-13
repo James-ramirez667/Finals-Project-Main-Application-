@@ -8,6 +8,7 @@
 @inject ProductService Products
 @inject OrderService Orders
 @inject ReceiptPdfService ReceiptPdf
+@inject SellerVerificationService Verification
 @inject IJSRuntime JS
 
 <PageTitle>Seller Dashboard | FairField</PageTitle>
@@ -29,6 +30,10 @@
             <a href="/seller/workspace"
                style="display: inline-flex; align-items: center; gap: 0.45rem; background: #2d3b22; color: #ffffff; text-decoration: none; padding: 0.6rem 1.15rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600;">
                 🔍 Seller Filter Workspace ↗
+            </a>
+            <a href="/seller/eligibility"
+               style="display: inline-flex; align-items: center; gap: 0.45rem; background: #ffffff; color: #2d3b22; text-decoration: none; padding: 0.6rem 1.15rem; border: 1px solid #d6d2c4; border-radius: 999px; font-size: 0.85rem; font-weight: 600;">
+                Seller Eligibility &amp; Verification
             </a>
 
             <div class="dashboard-date">
@@ -96,11 +101,27 @@
                         </div>
 
                         <button type="button"
+                                disabled="@(!CanListProducts)"
                                 @onclick="ToggleAddForm"
-                                style="background: #2d3b22; color: #ffffff; border: none; padding: 0.6rem 1.15rem; border-radius: 999px; font-weight: 600; cursor: pointer;">
-                            @(showAddProductForm ? "× Cancel" : "+ Add Produce")
+                                style="background: @(CanListProducts ? "#2d3b22" : "#8b8b82"); color: #ffffff; border: none; padding: 0.6rem 1.15rem; border-radius: 999px; font-weight: 600; cursor: @(CanListProducts ? "pointer" : "not-allowed");">
+                            @(CanListProducts ? (showAddProductForm ? "× Cancel" : "+ Add Produce") : isLoadingVerification ? "Checking eligibility…" : "Verification required")
                         </button>
                     </div>
+
+                    @if (!isLoadingVerification && !CanListProducts)
+                    {
+                        <div style="background: #fff8e6; color: #684d10; border: 1px solid #ead59a; padding: 0.85rem 1rem; border-radius: 10px; margin-bottom: 1rem;">
+                            <strong>Product listings are locked until seller verification is approved.</strong>
+                            <p style="margin: 0.35rem 0;">Current status: @DisplayVerificationStatus(sellerVerificationStatus.Status).</p>
+                            <a href="/seller/eligibility" style="color: #2d3b22; font-weight: 700;">Review requirements and submit documents →</a>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(verificationLoadError))
+                    {
+                        <div role="alert" style="background: #fee2e2; color: #991b1b; padding: 0.75rem 1rem; border-radius: 10px; margin-bottom: 1rem;">
+                            @verificationLoadError
+                        </div>
+                    }
 
                     @if (!string.IsNullOrWhiteSpace(productMessage))
                     {
@@ -116,7 +137,7 @@
                         </div>
                     }
 
-                    @if (showAddProductForm)
+                    @if (showAddProductForm && CanListProducts)
                     {
                         <div style="background: #faf8f2; border: 1px solid #e6e2d6; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.5rem;">
                             <h3 style="margin: 0 0 1rem; font-size: 1rem; color: #1f2918;">New Harvest Listing</h3>
@@ -494,6 +515,10 @@
 
 @code {
     private bool isLoadingOrders;
+    private bool isLoadingVerification = true;
+    private SellerVerificationStatus sellerVerificationStatus = new();
+    private string verificationLoadError = "";
+    private bool CanListProducts => sellerVerificationStatus.Status.Equals("Approved", StringComparison.OrdinalIgnoreCase);
     private bool isDownloadingReceipt;
     private string? orderLoadError;
     private string? receiptDownloadErrorOrderId;
@@ -529,6 +554,23 @@
 
         Orders.OnChange += HandleStateChanged;
         Products.OnChange += HandleStateChanged;
+        try
+        {
+            sellerVerificationStatus = await Verification.GetStatusAsync(Auth.CurrentUser.UserId);
+        }
+        catch (HttpRequestException ex)
+        {
+            verificationLoadError = $"Could not confirm seller eligibility. Product listing is locked: {ex.Message}";
+        }
+        catch (TaskCanceledException)
+        {
+            verificationLoadError = "Could not confirm seller eligibility because the request timed out. Product listing is locked.";
+        }
+        finally
+        {
+            isLoadingVerification = false;
+        }
+
         isLoadingOrders = true;
         orderLoadError = await Orders.LoadSellerOrdersAsync(Auth.CurrentUser.UserId);
         await Products.LoadSellerProductsAsync(Auth.CurrentUser.UserId);
@@ -681,9 +723,23 @@
         _ => "🌱"
     };
 
+    private static string DisplayVerificationStatus(string status) => status switch
+    {
+        "NotSubmitted" => "Not submitted",
+        "NeedsInformation" => "More information requested",
+        "Expired" => "Re-verification required",
+        _ => status
+    };
+
     private void ToggleAddForm()
     {
         productMessage = "";
+        if (!CanListProducts)
+        {
+            Navigation.NavigateTo("/seller/eligibility");
+            return;
+        }
+
         showAddProductForm = !showAddProductForm;
     }
 
@@ -694,6 +750,30 @@
         if (Auth.CurrentUser is null)
         {
             Navigation.NavigateTo("/login", replace: true);
+            return;
+        }
+
+        try
+        {
+            sellerVerificationStatus = await Verification.GetStatusAsync(Auth.CurrentUser.UserId);
+            verificationLoadError = "";
+        }
+        catch (HttpRequestException ex)
+        {
+            verificationLoadError = $"Could not confirm seller eligibility. Product listing is locked: {ex.Message}";
+            return;
+        }
+        catch (TaskCanceledException)
+        {
+            verificationLoadError = "Could not confirm seller eligibility because the request timed out. Product listing is locked.";
+            return;
+        }
+
+        if (!CanListProducts)
+        {
+            showAddProductForm = false;
+            productMessage = "Your seller verification is not approved yet. You cannot publish products until the admin team approves it.";
+            Navigation.NavigateTo("/seller/eligibility");
             return;
         }
 
