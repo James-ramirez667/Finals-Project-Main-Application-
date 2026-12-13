@@ -36,22 +36,22 @@ public sealed class SellerVerificationService
 
     public async Task<(bool Success, string Message, SellerVerificationStatusDto? Status)> SubmitAsync(
         int userId,
-        string farmName,
-        string farmLocation,
-        string? notes,
+        string fullName,
+        string contactNumber,
+        string geographicAddress,
+        string governmentIdType,
         IBrowserFile governmentIdFile,
-        IBrowserFile? rsbsaFile,
+        IBrowserFile? rsbsaFile = null,
         IBrowserFile? endorsementFile = null)
     {
         try
         {
             using var content = new MultipartFormDataContent();
             content.Add(new StringContent(userId.ToString()), "UserId");
-            content.Add(new StringContent(farmName.Trim()), "FarmName");
-            content.Add(new StringContent(farmLocation.Trim()), "FarmLocation");
-
-            if (!string.IsNullOrWhiteSpace(notes))
-                content.Add(new StringContent(notes.Trim()), "Notes");
+            content.Add(new StringContent(fullName.Trim()), "FullName");
+            content.Add(new StringContent(contactNumber.Trim()), "ContactNumber");
+            content.Add(new StringContent(geographicAddress.Trim()), "GeographicAddress");
+            content.Add(new StringContent(governmentIdType.Trim()), "GovernmentIdType");
 
             await AddFileAsync(content, governmentIdFile, "GovernmentIdFile");
 
@@ -67,7 +67,7 @@ public sealed class SellerVerificationService
             if (!response.IsSuccessStatusCode)
             {
                 var error = await response.Content.ReadAsStringAsync(cts.Token);
-                return (false, string.IsNullOrWhiteSpace(error) ? "Verification upload failed." : error, null);
+                return (false, string.IsNullOrWhiteSpace(error) ? "Verification upload failed." : error.Trim('"'), null);
             }
 
             var status = await response.Content.ReadFromJsonAsync<SellerVerificationStatusDto>(cancellationToken: cts.Token);
@@ -104,9 +104,14 @@ public sealed class SellerVerificationStatusDto
 {
     public int Id { get; set; }
     public int UserId { get; set; }
+    public string FullName { get; set; } = "";
+    public string ContactNumber { get; set; } = "";
+    public string GeographicAddress { get; set; } = "";
+    public string GovernmentIdType { get; set; } = "";
+    public string? GovernmentIdFilePath { get; set; }
+    public string? RsbsaFilePath { get; set; }
+    public string? EndorsementFilePath { get; set; }
     public string Status { get; set; } = "Pending";
-    public string? FarmName { get; set; }
-    public string? FarmLocation { get; set; }
     public string? AdminRemarks { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? ReviewedAt { get; set; }
